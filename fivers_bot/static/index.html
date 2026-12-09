@@ -438,8 +438,8 @@ a { color: var(--accent); }
         <div class="box"><h2>Давуу тал хайх судалгаа</h2><div class="mini" id="pfres"></div></div>
       </div>
       <div class="box">
-        <h2>Өмнөх санаануудын бодит үр дүн (review)</h2>
-        <p class="sub" style="margin-top:0">Хадгалагдсан тайлангуудын санаа TP/SL-д хүрсэн эсэхийг бодит H1 үнээр шалгана.</p>
+        <h2>Forward test — өмнөх санаануудын бодит үр дүн</h2>
+        <p class="sub" style="margin-top:0">Тайланд гарсан бүх санааг (лоттой болон «зөвхөн ажиглах») бодит H1 үнээр шалгана: TP1/SL, «шөнө барихгүй» санааг Нью-Йоркийн 17:00-д хаана, зардлын дараах R. Нэг символ+чиглэлийн давтан дохиог нэг удаа тоолно. Энэ бол түүхэн тестээс гадуурх цорын ганц бодит нотолгоо.</p>
         <button id="rvbtn" data-private>Review ажиллуулах</button>
         <div id="review" style="margin-top:12px"></div>
       </div>
@@ -497,7 +497,7 @@ const LABEL = {trend: "Тренд (D1/H4)", strength: "Трендийн хүч",
   banks: "Банкууд", analysts: "Шинжээчид", cot: "COT байршил", news: "Мэдээ"};
 const EXTRA = ["chart", "ccy_strength", "sentiment", "banks", "analysts", "cot", "news"];
 const MAX = {trend: 25, strength: 15, momentum: 15, setup: 20, rr: 10, room: 10};
-const STATUS = {WIN: "Хожсон", LOSS: "Алдсан", OPEN: "Нээлттэй", PENDING: "Хүлээгдэж буй", EXPIRED: "Хугацаа дууссан", NO_DATA: "Өгөгдөлгүй"};
+const STATUS = {WIN: "Хожсон", LOSS: "Алдсан", TIME: "NY 17:00-д хаасан", OPEN: "Нээлттэй", PENDING: "Хүлээгдэж буй", EXPIRED: "Хугацаа дууссан", NO_DATA: "Өгөгдөлгүй"};
 const TITLES = {overview: "Тойм", market: "Зах зээл", ideas: "Арилжааны санаанууд", trades: "Нээлттэй арилжаа, захиалга", chart: "График", calendar: "Эдийн засгийн календарь", risk: "Эрсдэлийн удирдлага", account: "Данс (MT5)",
   journal: "Арилжааны журнал", perf: "Гүйцэтгэл", research: "Банк, шинжээчийн дүгнэлт", cbank: "Төв банк, мэдээ", sources: "Өгөгдлийн эх сурвалж", settings: "Тохиргоо", log: "Лог"};
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1301,16 +1301,28 @@ $("#run").onclick = async () => {
 };
 $("#rvbtn").onclick = async () => { if (isPolling) return; const r = await fetch("/api/review", {method: "POST"}); if (r.status === 409) { alert("Өөр ажил явж байна."); return; } poll("review"); };
 
-function renderReview(rows) {
+function renderReview(res) {
+  const rows = Array.isArray(res) ? res : (res && res.rows) || [], s = (res && res.summary) || null;
   if (!rows.length) { $("#review").innerHTML = `<div class="empty">Үнэлэх бодит санаа алга.</div>`; return; }
-  const closed = rows.filter(r => r.status === "WIN" || r.status === "LOSS");
-  const wins = closed.filter(r => r.status === "WIN").length, tot = closed.reduce((a, r) => a + r.r, 0);
-  const head = closed.length ? `<div class="kpis"><div class="kpi"><div class="l">Хаагдсан</div><div class="v">${closed.length}</div></div>
-    <div class="kpi"><div class="l">Хожлын хувь</div><div class="v">${(100 * wins / closed.length).toFixed(0)}%</div></div>
-    <div class="kpi"><div class="l">Нийт R</div><div class="v ${tot >= 0 ? "pos" : "neg"}">${tot >= 0 ? "+" : ""}${tot.toFixed(2)}R</div></div></div>` : "";
-  $("#review").innerHTML = head + `<div class="scroll"><table class="rv"><tr><th>Тайлан</th><th>Хэрэгсэл</th><th>Тал</th><th>Үнэлгээ</th><th>Төлөв</th><th>R</th></tr>` +
-    rows.map(r => `<tr><td>${esc(r.file.replace(".json", ""))}</td><td>${esc(r.symbol)}</td><td>${r.side ? `<span class="tag ${r.side}">${r.side}</span>` : ""}</td>
-      <td>${esc(r.grade || "")}</td><td>${esc(STATUS[r.status] || r.status)}</td><td class="${r.r > 0 ? "pos" : r.r < 0 ? "neg" : ""}">${Number(r.r).toFixed(2)}</td></tr>`).join("") + `</table></div>`;
+  const sg = v => (v >= 0 ? "+" : "") + Number(v).toFixed(3);
+  let head = "";
+  if (s && s.all && s.all.n) {
+    const a = s.all, ci = a.ci_low != null ? `[${sg(a.ci_low)}, ${sg(a.ci_high)}]` : "—";
+    head = `<div class="kpis"><div class="kpi"><div class="l">Хаагдсан</div><div class="v">${a.n}</div></div>
+      <div class="kpi"><div class="l">Эерэг R-тэй</div><div class="v">${(100 * a.win_rate).toFixed(0)}%</div></div>
+      <div class="kpi"><div class="l">Дундаж (зардлын дараа)</div><div class="v ${a.avg_r >= 0 ? "pos" : "neg"}">${sg(a.avg_r)}R</div></div>
+      <div class="kpi"><div class="l">95% завсар</div><div class="v">${ci}</div></div>
+      <div class="kpi"><div class="l">Нийт R</div><div class="v ${a.total_r >= 0 ? "pos" : "neg"}">${a.total_r >= 0 ? "+" : ""}${Number(a.total_r).toFixed(2)}R</div></div></div>`;
+    const grp = (t, o) => { const p = Object.entries(o || {}).filter(([, v]) => v.n).map(([g, v]) => `${esc(g)}: n=${v.n}, ${sg(v.avg_r)}R`); return p.length ? `<div class="mini"><b>${t}:</b> ${p.join(" · ")}</div>` : ""; };
+    head += `<div class="banner" style="margin:8px 0">${esc(s.verdict || "")} Хүлээгдэж/нээлттэй: ${s.pending}, биелээгүй: ${s.expired}.</div>`
+      + grp("Төрлөөр", s.by_kind) + grp("Захиалгаар", s.by_order) + grp("EV үнэлгээгээр", s.by_ev_grade) + grp("Горимоор (paper = зөвхөн ажиглах)", s.by_mode);
+  } else if (s) {
+    head = `<div class="banner" style="margin:8px 0">${esc(s.verdict || "")} Хүлээгдэж/нээлттэй: ${s.pending}, биелээгүй: ${s.expired}.</div>`;
+  }
+  $("#review").innerHTML = head + `<div class="scroll" style="margin-top:8px"><table class="rv"><tr><th>Тайлан</th><th>Хэрэгсэл</th><th>Тал</th><th>Захиалга</th><th>EV</th><th>Горим</th><th>Төлөв</th><th>R</th></tr>` +
+    rows.slice().reverse().map(r => `<tr><td>${esc(r.file.replace(".json", ""))}</td><td>${esc(r.symbol)}</td><td>${r.side ? `<span class="tag ${r.side}">${r.side}</span>` : ""}</td>
+      <td>${esc(r.order_type || "")}${r.intraday ? " · өдөр" : ""}</td><td>${esc(r.ev_grade || r.grade || "")}</td><td>${r.paper ? "ажиглах" : "лоттой"}</td>
+      <td>${esc(STATUS[r.status] || r.status)}</td><td class="${r.r > 0 ? "pos" : r.r < 0 ? "neg" : ""}">${Number(r.r).toFixed(2)}</td></tr>`).join("") + `</table></div>`;
 }
 
 // ---------------------------------------------------------------- Тооцоолуур

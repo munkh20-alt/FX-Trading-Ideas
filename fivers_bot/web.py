@@ -48,32 +48,37 @@ AUTO_MIN = float(os.environ.get("FXBOT_AUTO_MIN", "60"))
 PRIVATE_GET = {"/api/journal", "/api/account", "/api/settings", "/api/trades"}
 PRIVATE_POST = {"/api/journal", "/api/settings", "/api/review"}
 
+JOB_TIMEOUT_S = 900
 _lock = threading.Lock()
 _job = {"running": False, "kind": None, "log": "", "started": None, "finished": None, "code": None, "result": None}
 
 
 def _list_reports():
-    out = []
-    for f in sorted(glob.glob(os.path.join(REPORTS, "*.json")), reverse=True):
-        name = os.path.basename(f)
-        if NAME_RE.match(name):
-            out.append(name)
-    return out
+    """Бодит санааны тайлан (ideas_) шинэ нь эхэндээ, дараа нь тестийн хиймэл (synthetic_) тайлан.
+    Өмнө нь нэрээр эрэмбэлдэг байсан тул «synthetic_» үргэлж эхэнд гарч самбар «Сүүлийн: synthetic …» гэж буруу харуулдаг байв."""
+    names = [os.path.basename(f) for f in glob.glob(os.path.join(REPORTS, "*.json"))]
+    names = [n for n in names if NAME_RE.match(n)]
+    return sorted(names, key=lambda n: (n.startswith("ideas_"), n.split("_", 1)[1]), reverse=True)
 
 
 def _run_job(kind, args):
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     try:
         if kind == "review":
-            from .review import review_all
+            from .review import review_all, summarize
             rows = review_all(REPORTS)
-            result, code, log = rows, 0, ""
+            result, code, log = {"rows": rows, "summary": summarize(rows)}, 0, ""
         else:
             # Тусдаа процесст ажиллуулна (алдаа гарсан ч сервер унахгүй); гаралтыг мөр бүрээр нь логт дамжуулна
             p = subprocess.Popen([sys.executable, "-u", "-m", "fivers_bot", *args], cwd=HERE, env=env,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                  encoding="utf-8", errors="replace")
-            timer = threading.Timer(900, p.kill)
+            timed_out = threading.Event()
+
+            def _kill():
+                timed_out.set()
+                p.kill()
+            timer = threading.Timer(JOB_TIMEOUT_S, _kill)
             timer.start()
             lines = []
             try:
@@ -84,7 +89,11 @@ def _run_job(kind, args):
                 p.wait()
             finally:
                 timer.cancel()
-            result, code, log = None, p.returncode, "".join(lines)
+            if timed_out.is_set():
+                lines.append(f"\n⚠ Ажил {JOB_TIMEOUT_S // 60} минутаас удаан үргэлжилсэн тул зогсоов. Ихэвчлэн MT5 терминал "
+                             "хариу өгөхгүй (завгүй, түүх татаж байгаа) эсвэл сүлжээ удаан үед гардаг — терминалаа шалгаад "
+                             "дахин оролдоно уу.\n")
+            result, code, log = None, (124 if timed_out.is_set() else p.returncode), "".join(lines)
     except Exception as e:  # noqa: BLE001
         result, code, log = None, 1, f"Алдаа: {e}"
     with _lock:

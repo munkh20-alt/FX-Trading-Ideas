@@ -149,6 +149,11 @@ def _fetch(ticker: str, **kw) -> pd.DataFrame:
     LAST_SOURCE[ticker] = "yahoo"
     if "/" not in ticker:
         return _history(ticker, **kw)
+    return _ratio_history(ticker, **kw)
+
+
+def _ratio_history(ticker: str, **kw) -> pd.DataFrame:
+    """Yahoo: 'GC=F/EURUSD=X' → эхнийхийг хоёр дахь ханшид хуваана (ж: XAUEUR)."""
     base, div = ticker.split("/", 1)
     a, fx = _history(base, **kw), _history(div, **kw)
     rate = fx["Close"].reindex(a.index.union(fx.index)).sort_index().ffill().reindex(a.index)
@@ -167,13 +172,19 @@ def fetch_live(ticker: str):
     return d1, resample_h4(h1), h1
 
 
-def fetch_h1_since(ticker: str, start: pd.Timestamp) -> pd.DataFrame:
-    """start-аас хойшх H1 лаа. Хоосон байж болно (санаа үүссэнээс хойш лаа гараагүй)."""
+def fetch_h1_since(ticker: str, start: pd.Timestamp, source: Optional[str] = None) -> pd.DataFrame:
+    """start-аас хойшх H1 лаа. Хоосон байж болно (санаа үүссэнээс хойш лаа гараагүй).
+    source="yahoo" — санаа Yahoo-ийн үнээр гарсан бол (MT5-аас өмнөх тайлан) шалгалтыг ч Yahoo-гоор хийнэ: фьючерс
+    (ES=F г.м.) ба брокерын CFD-ийн үнийн зөрүү SL/TP-д хүрсэн эсэхийг гажуудуулахаас сэргийлнэ."""
     start = to_utc(start)
     # Yahoo өдрийн нарийвчлалтай start авдаг; өнөөдрийг өгвөл "start > end" алдаа гаргана
     day_before = (start - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
     try:
-        df = _fetch(ticker, start=day_before, interval="1h")
+        if source == "yahoo":
+            df = _history(ticker, start=day_before, interval="1h") if "/" not in ticker else _ratio_history(
+                ticker, start=day_before, interval="1h")
+        else:
+            df = _fetch(ticker, start=day_before, interval="1h")
     except DataError:
         return pd.DataFrame(columns=OHLC)
     return df[df.index > start]
@@ -232,15 +243,30 @@ def _mt5_config_once():
     _MT5["source"] = os.environ.get("FXBOT_PRICE_SOURCE", src).lower()
 
 
+MT5_INIT_TIMEOUT_MS = 20_000      # mt5.initialize-ийн анхдагч 60 сек хүлээлтийг богиносгоно
+MT5_SLOW_S = 5.0                  # үүнээс удаан холболтыг «удаан» гэж тэмдэглэнэ (тайлангийн тэмдэглэлд)
+_MT5_STATS = {"slow_connects": 0, "slow_s": 0.0, "synced": [], "stale": []}
+
+
+def mt5_stats(reset: bool = False) -> dict:
+    """Энэ процессын MT5 холболтын тойм: удаан холболт (терминал завгүй), синк хүлээсэн/хуучирсан хэвээр символ."""
+    out = {k: (list(v) if isinstance(v, list) else v) for k, v in _MT5_STATS.items()}
+    if reset:
+        _MT5_STATS.update(slow_connects=0, slow_s=0.0, synced=[], stale=[])
+    return out
+
+
 def _mt5_connect():
     """MT5 модулийг буцаана; холбогдож чадахгүй бол None (нэг удаа оролдоод дахин оролдохгүй)."""
     if _MT5["dead"] and time.time() - _MT5["dead"] < 60:
         return None
     mt5 = _MT5["mod"]
+    t0 = time.monotonic()
     try:
         if mt5 is None:
             import MetaTrader5 as mt5
-        if mt5.terminal_info() is None and not mt5.initialize():
+        alive = mt5.terminal_info() is not None          # терминал завгүй үед энэ дуудлага ч удаан хариулж болно
+        if not alive and not mt5.initialize(timeout=MT5_INIT_TIMEOUT_MS):
             raise RuntimeError(str(mt5.last_error()))
         if _MT5["mod"] is None:
             _MT5["mod"] = mt5
@@ -255,6 +281,11 @@ def _mt5_connect():
     except Exception as e:  # noqa: BLE001 — терминал хаалттай, нэвтрээгүй г.м.
         _MT5["dead"], _MT5["reason"] = time.time(), f"терминал нээлттэй, нэвтэрсэн эсэхээ шалгана уу: {e}"
         return None
+    finally:
+        dt = time.monotonic() - t0
+        if dt >= MT5_SLOW_S:
+            _MT5_STATS["slow_connects"] += 1
+            _MT5_STATS["slow_s"] += dt
 
 
 def _mt5_offset(mt5):
@@ -315,6 +346,45 @@ def _mt5_long(symbol: str, interval: str, period: str):
     return out[~out.index.duplicated(keep="last")].sort_index()
 
 
+SYNC_WAIT_S = 4.0         # терминал символын түүхийг шинэчлэхийг хүлээх дээд хугацаа
+SYNC_POLL_S = 0.25
+SYNC_LAG_S = 2 * 3600     # сүүлийн tick нь сүүлийн лааны төгсгөлөөс үүнээс их хойно бол түүх хоцорсон гэж үзнэ
+
+
+def _bars_lag(mt5, symbol: str, rates, tf) -> Optional[float]:
+    """Символын сүүлийн tick ба сүүлийн лааны ТӨГСГӨЛИЙН зөрүү (сек, хоёулаа серверийн цагаар). Зах зээл хаалттай
+    үед tick ч зогсдог тул зөрүү бага хэвээр — зөвхөн «tick шинэ, лаа хуучин» (терминал синк хийгээгүй)-г илрүүлнэ."""
+    try:
+        t = mt5.symbol_info_tick(symbol)
+    except Exception:  # noqa: BLE001
+        return None
+    if not t or not getattr(t, "time", 0):
+        return None
+    bar_s = 86400 if tf == getattr(mt5, "TIMEFRAME_D1", None) else 3600
+    return float(t.time) - (float(rates["time"][-1]) + bar_s)
+
+
+def _await_sync(mt5, symbol: str, tf, n: int, rates):
+    """Market Watch-д шинээр нэмэгдсэн эсвэл удаан ашиглаагүй символын түүхийг терминал эхний дуудлагад ХУУЧНААР
+    нь өгч, араас нь серверээс шинэчилдэг (12-02, 12-03-ны тайланд 12–15 хэрэгсэл «25 цагийн өмнөх лаа»-аар хасагдсан).
+    Ийм үед SYNC_WAIT_S хүртэл хүлээж дахин авна. Шинэчлэгдээгүй хэвээр бол байгааг нь буцаана (дуудагч хуучрал шалгана)."""
+    lag = _bars_lag(mt5, symbol, rates, tf)
+    if lag is None or lag <= SYNC_LAG_S:
+        return rates
+    deadline = time.monotonic() + SYNC_WAIT_S
+    while time.monotonic() < deadline:
+        time.sleep(SYNC_POLL_S)
+        fresh = mt5.copy_rates_from_pos(symbol, tf, 0, n)
+        if fresh is not None and len(fresh):
+            rates = fresh
+            lag = _bars_lag(mt5, symbol, rates, tf)
+            if lag is None or lag <= SYNC_LAG_S:
+                _MT5_STATS["synced"].append(symbol)
+                return rates
+    _MT5_STATS["stale"].append(symbol)
+    return rates
+
+
 def _mt5_history(symbol: str, **kw):
     """MT5-аас OHLC (bid үнэ). Боломжгүй бол None → дуудагч Yahoo руу шилжинэ."""
     if long_mode() and kw.get("period") in ("5y", "730d") and not kw.get("_short"):
@@ -351,6 +421,8 @@ def _mt5_history(symbol: str, **kw):
             if rates is not None and len(rates):
                 break
             n //= 2            # терминалд түүх дутуу бол багасгаж оролдоно
+        if not kw.get("_range") and rates is not None and len(rates):
+            rates = _await_sync(mt5, symbol, tf, n, rates)
     if rates is None or not len(rates):
         return None
     idx = pd.DatetimeIndex(rates["time"].astype("datetime64[s]"))

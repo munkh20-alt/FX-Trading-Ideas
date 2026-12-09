@@ -170,6 +170,16 @@ def analyze_all(symbol: str, ticker: str, kind: str, d1: pd.DataFrame, h4: pd.Da
     return [i for i in ideas if i is not None]
 
 
+def _news_groups(news: list) -> List[list]:
+    """Мэдээг (валют, цаг)-аар бүлэглэнэ, цагийн дарааллыг хадгална. Ижил гарчиг давхардвал нэг л удаа."""
+    groups: dict = {}
+    for e in news:
+        grp = groups.setdefault((e["ccy"], e["time"]), [])
+        if all(x["title"] != e["title"] for x in grp):
+            grp.append(e)
+    return list(groups.values())
+
+
 def apply_institutional(idea: Idea, bank: Optional[dict], cot: Optional[dict], icfg: dict,
                         analyst: Optional[dict] = None, news: Optional[list] = None,
                         ncfg: Optional[dict] = None) -> Idea:
@@ -214,19 +224,28 @@ def apply_institutional(idea: Idea, bank: Optional[dict], cot: Optional[dict], i
         ncfg = ncfg or {}
         soon = [e for e in news if e["hours"] <= ncfg.get("block_hours", 2)]
         adj_n = -float(ncfg.get("penalty_block", 10) if soon else ncfg.get("penalty_window", 3))
-        for e in news[:3]:
-            fc = f", прогноз {e['forecast']}" if e["forecast"] else ""
-            if e.get("previous"):
-                fc += f", өмнөх {e['previous']}"
-            glob = " [дэлхийн нөлөөтэй]" if e.get("global_shock") else ""
-            idea.warnings.append(f"Мэдээ: {e['ccy']} {e['title']}{glob} — {e['time']:%m-%d %H:%M} UTC "
-                                 f"({e['hours']:+.1f} цаг{fc})")
+        # Нэг валютын ижил цагт гарах мэдээг (ж: FOMC Statement + Projections + Fed Funds Rate) нэг мөр болгоно —
+        # өмнө нь картанд ижил цагийн 3 анхааруулга, 3 «захиалга биелүүлэхгүй» цонх давхардаж гардаг байв
+        groups = _news_groups(news)
+        for grp in groups[:3]:
+            e = grp[0]
+            fcs = []
+            for x in grp:
+                fc = f"прогноз {x['forecast']}" if x.get("forecast") else ""
+                if x.get("previous"):
+                    fc += f"{', ' if fc else ''}өмнөх {x['previous']}"
+                if fc:
+                    fcs.append(f"{x['title']}: {fc}" if len(grp) > 1 else fc)
+            glob = " [дэлхийн нөлөөтэй]" if any(x.get("global_shock") for x in grp) else ""
+            idea.warnings.append(f"Мэдээ: {e['ccy']} {' + '.join(x['title'] for x in grp)}{glob} — "
+                                 f"{e['time']:%m-%d %H:%M} UTC ({e['hours']:+.1f} цаг{''.join(', ' + f for f in fcs)})")
         # Мэдээний цонхонд MARKET ч, LIMIT (pending) ч биелэх эрсдэлтэй тул хоёуланд нь үйлчилнэ
         lock = any(-ncfg.get("lock_after_hours", 0.5) <= e["hours"] <= ncfg.get("lock_before_hours", 0.25) for e in soon)
         g = float(ncfg.get("execution_guard_minutes", 2))
-        for e in news:
+        for grp in groups:
+            e = grp[0]
             a_, b_ = e["time"] - pd.Timedelta(minutes=g), e["time"] + pd.Timedelta(minutes=g)
-            idea.news_windows.append(f"{e['ccy']} {e['title']}: {a_:%m-%d %H:%M}–{b_:%H:%M} UTC")
+            idea.news_windows.append(f"{e['ccy']} {' + '.join(x['title'] for x in grp)}: {a_:%m-%d %H:%M}–{b_:%H:%M} UTC")
         if soon:
             idea.warnings.append("Өндөр нөлөөтэй мэдээ ойрхон — мэдээ гарах хүртэл шинэ позиц нээхгүй (үнэлгээг C-ээр хязгаарлав"
                                  + ("; LIMIT/pending захиалгаа мэдээний өмнө авна)" if idea.order_type == "LIMIT" else ")"))

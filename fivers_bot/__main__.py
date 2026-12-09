@@ -9,6 +9,7 @@ import json
 import math
 import os
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -97,7 +98,7 @@ def inst_context(inst, price, icfg, views, cot_data):
 
 
 def _fetch_all(insts, args, workers, max_age=None):
-    """{symbol: (d1, h4, одоогийн үнэ)}, алдааны жагсаалт, хаалттай зах зээлийн жагсаалт.
+    """{symbol: (d1, h4, одоогийн үнэ)}, алдааны жагсаалт, хаалттай зах зээлийн жагсаалт, MT5-ийн тэмдэглэл.
     D1/H4 нь зөвхөн ХААГДСАН лаанууд (backtest-тэй ижил)."""
     now = datetime.now(timezone.utc)
     data, failed, closed = {}, [], []
@@ -108,10 +109,15 @@ def _fetch_all(insts, args, workers, max_age=None):
         return dm.fetch_live(inst["ticker"])
 
     # MT5 нь нэг холболттой (lock дор) — thread нэмэх нь GIL-ийн өрсөлдөөнөөр удаашруулна; Yahoo (сүлжээ)-д л олон thread
+    dm.mt5_stats(reset=True)
+    t0 = time.monotonic()
     serial = args.synthetic or dm.mt5_status()["connected"]
     with ThreadPoolExecutor(max_workers=1 if serial else max(1, workers)) as ex:
         futs = [(inst, ex.submit(one, inst)) for inst in insts]
-        for inst, f in futs:
+        for n, (inst, f) in enumerate(futs, 1):
+            if n % 10 == 0 or n == len(futs):
+                # Самбарын «Лог»-т явц харагдана — MT5 терминал завгүй үед гацсан мэт харагдахаас сэргийлнэ
+                print(f"  үнэ татаж байна: {n}/{len(futs)}  ({time.monotonic() - t0:.0f} сек)", file=sys.stderr, flush=True)
             try:
                 d1, h4, h1 = f.result()
                 live = float(h1.Close.iloc[-1])
@@ -125,7 +131,10 @@ def _fetch_all(insts, args, workers, max_age=None):
                         if why:          # алдаа биш — арилжааны цаг биш тул хуучин үнээр санаа гаргахгүй
                             closed.append(f"{inst['symbol']}: {why} — санаа гаргахгүй")
                             continue
-                        failed.append(f"{inst['symbol']}: өгөгдөл хуучирсан (сүүлийн лаа {age:.0f} цагийн өмнө, зөвшөөрөх {limit} цаг) — санаа гаргахгүй")
+                        hint = (" · MT5 терминал энэ символын түүхийг шинэчилсэнгүй — терминалд символын график нээж "
+                                "түүхийг ачаалуулаад дахин ажиллуулна уу") if inst["symbol"] in dm.mt5_stats()["stale"] else ""
+                        failed.append(f"{inst['symbol']}: өгөгдөл хуучирсан (сүүлийн лаа {age:.0f} цагийн өмнө, "
+                                      f"зөвшөөрөх {limit} цаг) — санаа гаргахгүй{hint}")
                         continue
                     d1, h4 = dm.closed_d1(d1, now), dm.closed_h4(h4, now)
                 data[inst["symbol"]] = (d1, h4, live, age)
@@ -133,7 +142,13 @@ def _fetch_all(insts, args, workers, max_age=None):
                 failed.append(f"{inst['symbol']}: өгөгдөл татаж чадсангүй ({e})")
             except Exception as e:  # noqa: BLE001
                 failed.append(f"{inst['symbol']}: {e}")
-    return data, failed, closed
+    notes, st = [], dm.mt5_stats()
+    if st["slow_connects"]:
+        notes.append(f"MT5 терминал удаан хариулсан: {st['slow_connects']} удаа, нийт {st['slow_s']:.0f} сек "
+                     "(терминал завгүй/түүх татаж байсан байж болзошгүй) — үнэ татах хугацаа уртассан")
+    if st["synced"]:
+        notes.append(f"MT5 түүхийг серверээс шинэчлүүлж авсан: {', '.join(sorted(set(st['synced'])))}")
+    return data, failed, closed, notes
 
 
 def run_ideas(args, cfg):
@@ -143,7 +158,8 @@ def run_ideas(args, cfg):
     ideas, rates = [], {}
     icfg, views, cot_data, inst_notes = load_institutional(args, cfg)
     print(f"{len(insts)} хэрэгслийг шинжилж байна...", file=sys.stderr)
-    data, failed, closed = _fetch_all(insts, args, tcfg.get("fetch_workers", 4), tcfg.get("max_data_age_hours"))
+    data, failed, closed, fetch_notes = _fetch_all(insts, args, tcfg.get("fetch_workers", 4), tcfg.get("max_data_age_hours"))
+    inst_notes.extend(fetch_notes)
 
     # Валютын харьцангуй хүч — бүх форекс хосын D1 өгөөжөөс
     strength = chartm.currency_strength({s: d[0] for s, d in data.items() if inst_by_symbol[s]["type"] == "forex"})
@@ -511,23 +527,29 @@ def print_report(ideas, s, cfg, now, failed, synthetic):
 
 
 def run_review(args, cfg):
+    from .review import summarize
     rows = review_all(os.path.join(HERE, "reports"))
     if not rows:
         print("Үнэлэх бодит санаа алга (reports/ideas_*.json). Эхлээд ботыг ажиллуулна уу.")
         return 0
-    print(f"{'Файл':<26}{'Символ':<14}{'Тал':<6}{'Ү':<3}{'Төлөв':<10}{'R':>6}")
+    print("Forward test: тайланд гарсан бүх санаа (лоттой + зөвхөн ажиглах), зардлын дараах R. "
+          "Нэг символ+чиглэлийн давхардсан дохиог нэг л удаа тоолов.\n")
+    print(f"{'Файл':<26}{'Символ':<10}{'Тал':<6}{'Захиалга':<9}{'EV':<4}{'Горим':<9}{'Төлөв':<10}{'R':>7}")
     for r in rows:
-        print(f"{r['file']:<26}{r['symbol']:<14}{r.get('side', ''):<6}{r.get('grade', ''):<3}{r['status'][:30]:<10}{r['r']:>6}")
-    closed = [r for r in rows if r["status"] in ("WIN", "LOSS")]
-    if closed:
-        wins = sum(r["status"] == "WIN" for r in closed)
-        tot = sum(r["r"] for r in closed)
-        print(f"\nХаагдсан: {len(closed)}  Хожил: {wins} ({100 * wins / len(closed):.0f}%)  Нийт: {tot:+.2f}R"
-              f"  Дундаж: {tot / len(closed):+.2f}R")
-        for g in "ABC":
-            gs = [r for r in closed if r.get("grade") == g]
-            if gs:
-                print(f"  {g} үнэлгээ: {len(gs)} арилжаа, {sum(r['r'] for r in gs):+.2f}R")
+        print(f"{r['file']:<26}{r['symbol']:<10}{r.get('side', ''):<6}{(r.get('order_type') or ''):<9}"
+              f"{(r.get('ev_grade') or '—'):<4}{'ажиглах' if r.get('paper') else 'лоттой':<9}{r['status'][:30]:<10}{r['r']:>7}")
+    s = summarize(rows)
+    a = s["all"]
+    print(f"\nХаагдсан: {a['n']}   хүлээгдэж/нээлттэй: {s['pending']}   биелээгүй (хугацаа дууссан): {s['expired']}")
+    if a["n"]:
+        ci = f"  95% завсар [{a['ci_low']:+.3f}, {a['ci_high']:+.3f}]" if a.get("ci_low") is not None else ""
+        print(f"Эерэг R: {a['wins']} ({100 * a['win_rate']:.0f}%)   Нийт: {a['total_r']:+.2f}R   Дундаж: {a['avg_r']:+.3f}R{ci}")
+        for title, key in (("Төрлөөр", "by_kind"), ("Захиалгаар", "by_order"), ("EV үнэлгээгээр", "by_ev_grade"),
+                           ("Горимоор", "by_mode")):
+            parts = [f"{g}: n={v['n']} {v['avg_r']:+.3f}R" for g, v in s[key].items() if v.get("n")]
+            if parts:
+                print(f"  {title}: " + " · ".join(parts))
+    print(f"\nДүгнэлт: {s['verdict']}")
     return 0
 
 
@@ -703,6 +725,17 @@ def _attach_costs_ev(i, ins: dict, cfg: dict, cal, curve, cost_r: float, q, segs
     i.ev_grade = "D" if i.evidence == "LOW" else grade_from_ev(i.expected_r, i.ev_low, bool(getattr(i, "news_lock", False)))
 
 
+def _utf8_console() -> None:
+    """Монгол (кирилл) текстийг ямар ч консол/файлд алдаагүй хэвлэнэ. Гаралтыг файл руу чиглүүлэх эсвэл Task Scheduler-ээр
+    ажиллуулахад Windows-ийн анхдагч кодлол (cp1252/cp437) кирилл үсэгт UnicodeEncodeError өгч ботыг зогсоодог."""
+    for s in (sys.stdout, sys.stderr):
+        if hasattr(s, "reconfigure"):
+            try:
+                s.reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="fivers_bot", description="5ers demo-д зориулсан арилжааны санаа")
     p.add_argument("command", nargs="?", default="ideas", choices=["ideas", "review", "views", "add-view", "prune", "web", "backtest", "research", "mt5-specs", "costs", "styles", "cbank", "account", "portfolio"])
@@ -732,6 +765,7 @@ def main(argv=None):
     p.add_argument("--apply", action="store_true", help="mt5-specs / costs: MT5-ийн утгыг config.json-д бичих")
     p.add_argument("--long", action="store_true",
                    help="research / backtest: MT5 терминалын бүх H1 түүх (≈15 жил); үр дүн *_long.json-д, ботын тохиргоонд нөлөөлөхгүй")
+    _utf8_console()
     args = p.parse_args(argv)
     if args.long:
         os.environ["FXBOT_HISTORY"] = "long"      # процессийн сан (ProcessPool) ч өвлөнө
@@ -752,8 +786,6 @@ def main(argv=None):
             cfg["account"]["day_pnl_usd"] = journal_stats(journal_load(HERE))["day_pnl_usd"]
             if snap and snap.get("error"):
                 print(f"MT5 данс уншиж чадсангүй ({snap['error']}) — config/журналын утгыг ашиглав.")
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
     if args.command == "mt5-specs":
         from .mt5_source import main as mt5_main
         return mt5_main(HERE, cfg, args.config, args.apply)

@@ -1,7 +1,17 @@
-"""Өмнө гаргасан санаануудын үр дүнг бодит үнээр шалгаж үнэлэх."""
+"""Өмнө гаргасан санаануудын үр дүнг бодит үнээр шалгах — forward test (түүхэн тестээс гадуурх бодит нотолгоо).
+
+* Тайланд гарсан БҮХ санааг шалгана: лоттой (бодит) болон EV шүүлтүүрээр лот 0 болсон «зөвхөн ажиглах» (paper).
+  Өмнө нь зөвхөн лоттой санааг шалгадаг байсан тул EV шүүлтүүр асаалттай үед бот өөрийн санааг огт хэмжиж чаддаггүй байв.
+* Давхардал: тухайн символ+чиглэлд өмнөх тайлангийн санаа хүлээгдэж/нээлттэй байх хугацаанд гарсан дараагийн
+  тайлангуудын ижил санааг (цаг тутмын давтан ажиллагаа) нэг л удаа тоолно — эс бөгөөс статистик хэт өөдрөг/гутранги болно.
+* «Шөнө барихгүй» профайл (hold_nights = 0): биелснээс хойшх Нью-Йоркийн 17:00 (своп) хүрэхээс өмнөх сүүлийн H1 лааны
+  хаалтаар хаана — research-ийн «t2_n0» сегменттэй ижил дүрэм (өмнө нь 5 хоног хүртэл барьж шалгадаг байв).
+"""
 import glob
 import json
+import math
 import os
+from typing import Dict, List, Optional
 
 import pandas as pd
 
@@ -9,6 +19,25 @@ from . import costs as cm
 from .data import DataError, fetch_h1_since
 
 EXPIRY_HOURS = 120  # 5 хоног
+NY = "America/New_York"
+RESOLVED = ("WIN", "LOSS", "TIME")
+
+
+def intraday(idea: dict) -> bool:
+    """Шөнө барихгүй (NY 17:00-ээс өмнө хаах) профайлын санаа эсэх."""
+    return idea.get("hold_nights") == 0 or str(idea.get("hold_plan") or "").startswith("Шөнө барихгүй")
+
+
+def ny_cutoff(ts) -> pd.Timestamp:
+    """ts-ээс хойших хамгийн ойрын Нью-Йоркийн 17:00 (своп бодогдох, 5ers серверийн өдөр солигдох цаг), UTC-ээр."""
+    t = pd.Timestamp(ts)
+    t = t.tz_localize("UTC") if t.tzinfo is None else t.tz_convert("UTC")
+    ny = t.tz_convert(NY)
+    day = pd.Timestamp(ny.date())
+    cut = (day + pd.Timedelta(hours=17)).tz_localize(NY)
+    if ny >= cut:
+        cut = (day + pd.Timedelta(days=1, hours=17)).tz_localize(NY)
+    return cut.tz_convert("UTC")
 
 
 def simulate(idea: dict, h1: pd.DataFrame) -> dict:
@@ -25,37 +54,56 @@ def simulate(idea: dict, h1: pd.DataFrame) -> dict:
 
 
 def _simulate(idea, h1, side, e, sl, tp, filled, start, fill_ts) -> dict:
+    risk = abs(e - sl)
+    cap = intraday(idea)
+    cutoff = ny_cutoff(fill_ts) if (filled and cap) else None
+    hour = pd.Timedelta(hours=1)
+
     def done(status, r, ts):
         return {"status": status, "r": r, "closed_at": str(ts), "filled_at": str(fill_ts)}
+
+    def time_exit(ts, close):
+        return done("TIME", round(side * (close - e) / risk, 2), ts)
+
     for ts, bar in h1.iterrows():
         if start is not None and (ts - start).total_seconds() / 3600 > EXPIRY_HOURS and not filled:
             return {"status": "EXPIRED", "r": 0.0}
         if not filled:
             if (side == 1 and bar.Low <= e) or (side == -1 and bar.High >= e):
                 filled, fill_ts = True, ts
+                cutoff = ny_cutoff(ts) if cap else None
                 # LIMIT биелсэн лааны дээд/доод үнэ биелэхээс өмнө гарсан байж болно → TP-г зөвхөн хаалтаар шалгана
                 if (bar.Low <= sl) if side == 1 else (bar.High >= sl):
                     return done("LOSS", -1.0, ts)
                 if (bar.Close >= tp) if side == 1 else (bar.Close <= tp):
-                    return done("WIN", round(abs(tp - e) / abs(e - sl), 2), ts)
+                    return done("WIN", round(abs(tp - e) / risk, 2), ts)
+                if cutoff is not None and ts + hour >= cutoff:
+                    return time_exit(ts, bar.Close)
             continue
+        if cutoff is not None and ts >= cutoff:           # энэ лаа своп-оос хойш эхэлсэн → өмнөх лааны хаалтаар хаасан
+            prev = h1.Close[h1.index < ts]
+            return time_exit(prev.index[-1], float(prev.iloc[-1])) if len(prev) else time_exit(ts, bar.Open)
         hit_sl = bar.Low <= sl if side == 1 else bar.High >= sl
         hit_tp = bar.High >= tp if side == 1 else bar.Low <= tp
         if hit_sl:  # нэг лаанд хоёулаа бол консерватив — SL гэж үзнэ
             return done("LOSS", -1.0, ts)
         if hit_tp:
-            return done("WIN", round(abs(tp - e) / abs(e - sl), 2), ts)
+            return done("WIN", round(abs(tp - e) / risk, 2), ts)
+        if cutoff is not None and ts + hour >= cutoff:
+            return time_exit(ts, bar.Close)
     if not filled:
+        if start is not None and (h1.index[-1] - start).total_seconds() / 3600 > EXPIRY_HOURS:
+            return {"status": "EXPIRED", "r": 0.0}
         return {"status": "PENDING", "r": 0.0}
     last = float(h1.Close.iloc[-1])
-    return {"status": "OPEN", "r": round(side * (last - e) / abs(e - sl), 2), "filled_at": str(fill_ts),
+    return {"status": "OPEN", "r": round(side * (last - e) / risk, 2), "filled_at": str(fill_ts),
             "closed_at": str(h1.index[-1])}
 
 
 def apply_cost(res: dict, idea: dict, inst: dict) -> dict:
     """Биелсэн арилжааны R-ээс бодит зардлыг (спред, MARKET гулсалт, шимтгэл, своп — Лхагва ×3) хасна.
     r = зардлын дараах, r_gross = зардлын өмнөх."""
-    if res.get("status") not in ("WIN", "LOSS", "OPEN") or not res.get("filled_at") or res.get("filled_at") == "None":
+    if res.get("status") not in RESOLVED + ("OPEN",) or not res.get("filled_at") or res.get("filled_at") == "None":
         return res
     t0, t1 = pd.Timestamp(res["filled_at"]), pd.Timestamp(res["closed_at"])
     hold = max(0, int((t1 - t0).total_seconds() // 3600))
@@ -64,34 +112,108 @@ def apply_cost(res: dict, idea: dict, inst: dict) -> dict:
     return {**res, "r_gross": res["r"], "cost_r": round(c["cost_r"], 3), "r": round(res["r"] - c["cost_r"], 3)}
 
 
-def review_all(report_dir: str):
+def _end_time(res: dict, created: pd.Timestamp) -> Optional[pd.Timestamp]:
+    """Энэ санаа (хүлээгдэх эсвэл нээлттэй) идэвхтэй байх хугацааны төгсгөл. None = одоо ч идэвхтэй."""
+    st = res.get("status")
+    if st in RESOLVED and res.get("closed_at"):
+        return pd.Timestamp(res["closed_at"])
+    if st == "EXPIRED":
+        return created + pd.Timedelta(hours=EXPIRY_HOURS)
+    if st in ("NO_DATA",) or str(st).startswith("ERROR"):
+        return created
+    return None                                            # PENDING / OPEN
+
+
+def review_all(report_dir: str, fetch=None) -> List[dict]:
+    """Бүх бодит тайлангийн санааг (лоттой + зөвхөн ажиглах) цаг хугацааны дарааллаар шалгана. fetch — тестэд."""
+    fetch = fetch or fetch_h1_since
     files = sorted(glob.glob(os.path.join(report_dir, "ideas_*.json")))
     rows = []
     try:
         with open(os.path.join(os.path.dirname(os.path.abspath(report_dir)), "config.json"), encoding="utf-8") as fh:
-            inst_by = {i["symbol"]: i for i in json.load(fh)["instruments"]}
+            cfg = json.load(fh)
+        inst_by = {i["symbol"]: i for i in cfg["instruments"] + cfg.get("excluded_instruments", [])}
     except (OSError, ValueError, KeyError):
         inst_by = {}
+    busy_until: Dict[tuple, Optional[pd.Timestamp]] = {}   # (символ, чиглэл) → өмнөх санаа дуусах цаг (None = идэвхтэй)
+    cache: Dict[tuple, pd.DataFrame] = {}
     for f in files:
-        with open(f, encoding="utf-8") as fh:
-            rep = json.load(fh)
+        try:
+            with open(f, encoding="utf-8") as fh:
+                rep = json.load(fh)
+        except (OSError, ValueError):
+            continue
         if rep.get("synthetic"):
             continue
         created = pd.Timestamp(rep["created_utc"])
-        for idea in rep["ideas"]:
-            if not idea.get("lots"):
-                continue
+        created = created.tz_localize("UTC") if created.tzinfo is None else created.tz_convert("UTC")
+        for idea in rep.get("ideas", []):
+            k = (idea["symbol"], idea["side"])
+            if k in busy_until and (busy_until[k] is None or created < busy_until[k]):
+                continue                                     # өмнөх тайлангийн ижил санаа идэвхтэй — давхар тоолохгүй
+            base = {"file": os.path.basename(f), "symbol": idea["symbol"], "side": idea["side"],
+                    "grade": idea.get("grade"), "ev_grade": idea.get("ev_grade") or "", "score": idea.get("score"),
+                    "kind": idea.get("kind"), "order_type": idea.get("order_type"), "setup": idea.get("setup"),
+                    "paper": not idea.get("lots"), "intraday": intraday(idea), "expected_r": idea.get("expected_r"),
+                    "created": str(created)}
+            # Санаа гарсан үнийн эх сурвалжаар шалгана (MT5-аас өмнөх тайланд price_source байхгүй = Yahoo)
+            src = "yahoo" if idea.get("price_source", "yahoo") == "yahoo" else None
+            base["price_source"] = src or "mt5"
             try:
-                h1 = fetch_h1_since(idea["ticker"], created)
+                ck = (idea["ticker"], created.floor("D"), src)
+                if ck not in cache:
+                    cache[ck] = fetch(idea["ticker"], created.floor("D"), src)
+                h1 = cache[ck]
+                h1 = h1[h1.index > created] if h1 is not None and len(h1) else h1
             except (DataError, Exception) as e:  # noqa: BLE001
-                rows.append({"file": os.path.basename(f), "symbol": idea["symbol"], "status": f"ERROR: {e}", "r": 0.0})
+                rows.append({**base, "status": f"ERROR: {e}", "r": 0.0})
+                busy_until[k] = created
                 continue
             res = apply_cost(simulate(idea, h1), idea, inst_by.get(idea["symbol"], {}))
-            rows.append({"file": os.path.basename(f), "symbol": idea["symbol"], "side": idea["side"],
-                         "grade": idea["grade"], "score": idea["score"], **res})
+            rows.append({**base, **res})
+            busy_until[k] = _end_time(res, created)
     try:
         from . import storage
         storage.save_reviews(rows)
     except Exception:  # noqa: BLE001
         pass
     return rows
+
+
+def _stats(rs: List[dict]) -> dict:
+    n = len(rs)
+    if not n:
+        return {"n": 0}
+    r = [float(x["r"]) for x in rs]
+    avg = sum(r) / n
+    sd = math.sqrt(sum((v - avg) ** 2 for v in r) / (n - 1)) if n > 1 else 0.0
+    se = sd / math.sqrt(n) if n > 1 else None
+    wins = sum(1 for x in rs if x["r"] > 0)
+    return {"n": n, "wins": wins, "win_rate": round(wins / n, 3), "avg_r": round(avg, 3), "total_r": round(sum(r), 2),
+            "ci_low": round(avg - 1.96 * se, 3) if se is not None else None,
+            "ci_high": round(avg + 1.96 * se, 3) if se is not None else None}
+
+
+def summarize(rows: List[dict]) -> dict:
+    """Хаагдсан (WIN/LOSS/TIME) санааны forward-test тойм, зардлын дараах R. 95%-ийн итгэлийн завсар 0-ийг агуулж
+    байвал давуу тал БАТЛАГДААГҮЙ гэсэн үг (жижиг түүвэрт ихэнхдээ ийм байна)."""
+    done = [x for x in rows if x.get("status") in RESOLVED]
+    out = {"all": _stats(done), "pending": sum(1 for x in rows if x.get("status") in ("PENDING", "OPEN")),
+           "expired": sum(1 for x in rows if x.get("status") == "EXPIRED")}
+    for key, fn in (("by_kind", lambda x: x.get("kind") or "?"), ("by_order", lambda x: x.get("order_type") or "?"),
+                    ("by_ev_grade", lambda x: x.get("ev_grade") or "—"),
+                    ("by_mode", lambda x: "paper" if x.get("paper") else "lots")):
+        groups: Dict[str, List[dict]] = {}
+        for x in done:
+            groups.setdefault(fn(x), []).append(x)
+        out[key] = {g: _stats(v) for g, v in sorted(groups.items())}
+    a = out["all"]
+    if a["n"] < 30:
+        out["verdict"] = f"Түүвэр бага ({a['n']} хаагдсан) — дүгнэлт хийхэд дор хаяж 30–50 хэрэгтэй."
+    elif a.get("ci_low") is not None and a["ci_low"] > 0:
+        out["verdict"] = "Зардлын дараах дундаж R-ийн 95% доод хязгаар эерэг — forward test давуу тал харуулж байна."
+    elif a.get("ci_high") is not None and a["ci_high"] < 0:
+        out["verdict"] = "Зардлын дараах дундаж R-ийн 95% дээд хязгаар сөрөг — эдгээр санаа мөнгө алддаг нь батлагдлаа."
+    else:
+        out["verdict"] = "95%-ийн завсар 0-ийг агуулж байна — давуу тал батлагдаагүй."
+    return out
