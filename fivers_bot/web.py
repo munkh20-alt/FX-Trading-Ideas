@@ -45,7 +45,7 @@ NAME_RE = re.compile(r"^(ideas|synthetic)_\d{8}_\d{4}\.json$")
 PUBLIC_MODE = os.environ.get("FXBOT_PUBLIC") == "1"
 COOLDOWN_MIN = float(os.environ.get("FXBOT_COOLDOWN_MIN", "30"))
 AUTO_MIN = float(os.environ.get("FXBOT_AUTO_MIN", "60"))
-PRIVATE_GET = {"/api/journal", "/api/account", "/api/settings", "/api/trades"}
+PRIVATE_GET = {"/api/journal", "/api/account", "/api/settings", "/api/trades", "/api/forward"}
 PRIVATE_POST = {"/api/journal", "/api/settings", "/api/review"}
 
 JOB_TIMEOUT_S = 900
@@ -65,9 +65,8 @@ def _run_job(kind, args):
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     try:
         if kind == "review":
-            from .review import review_all, summarize
-            rows = review_all(REPORTS)
-            result, code, log = {"rows": rows, "summary": summarize(rows)}, 0, ""
+            from .review import refresh
+            result, code, log = refresh(os.path.dirname(REPORTS)), 0, ""
         else:
             # Тусдаа процесст ажиллуулна (алдаа гарсан ч сервер унахгүй); гаралтыг мөр бүрээр нь логт дамжуулна
             p = subprocess.Popen([sys.executable, "-u", "-m", "fivers_bot", *args], cwd=HERE, env=env,
@@ -465,6 +464,9 @@ def api_get(path: str, q: dict, public: bool = False):
     if path == "/api/status":
         with _lock:
             return _r(200, dict(_job))
+    if path == "/api/forward":          # сүүлийн forward-test тойм (санаа гаргах бүрийн дараа шинэчлэгдэнэ)
+        from .review import load_summary
+        return _r(200, load_summary(os.path.dirname(REPORTS)))
     if path == "/api/journal":
         return _r(200, _journal_payload())
     if path == "/api/chart":

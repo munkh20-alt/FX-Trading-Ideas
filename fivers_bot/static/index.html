@@ -330,6 +330,7 @@ a { color: var(--accent); }
         <div class="box"><h2>Шилдэг санаанууд</h2><div class="scroll"><table class="rv" id="ovideas"></table></div></div>
         <div class="box"><h2>Зах зээлийн төлөв</h2><div class="mini" id="ovmarket"></div></div>
       </div>
+      <div class="box" id="ovfwd" data-private hidden></div>
       <div class="box" id="bt" hidden></div>
       <ul class="notes" id="notes"></ul>
     </section>
@@ -1252,11 +1253,41 @@ async function loadList() {
   const pick = names.find(n => n.startsWith("ideas_")) || names[0];
   if (pick) { $("#rep").value = pick; await loadReport(pick); }
   else { $("#sub").textContent = "Тайлан алга — «Шинэ санаа гаргах» дарна уу."; }
+  loadForward();
   refreshLive(true);                 // самбарыг нээхэд MT5 данс ба календарь шууд шинэчлэгдэнэ
 }
 async function loadReport(name) {
   const r = await fetch("/api/report?file=" + encodeURIComponent(name));
   if (r.ok) render(await r.json());
+}
+// Тойм: санаануудын бодит (forward test) үр дүн — санаа гаргах бүрийн дараа сервер шинэчилнэ
+async function loadForward() {
+  const el = $("#ovfwd");
+  if (MODE.public || MODE.static) { el.hidden = true; return; }
+  let d = null;
+  try { d = await getJ("/api/forward"); } catch (e) { d = null; }
+  const s = d && d.summary, a = s && s.all;
+  if (!s) { el.hidden = true; return; }
+  const sg = v => (v >= 0 ? "+" : "") + Number(v).toFixed(3);
+  const cls = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
+  const more = `<a href="#perf" onclick="show('perf'); return false;">Дэлгэрэнгүй</a>`;
+  const when = d.time ? `шинэчилсэн ${ago(new Date(d.time))}` : "";
+  let body = `<div class="empty">Хаагдсан санаа алга — үр дүн цугларах тусам энд гарна.</div>`;
+  if (a && a.n) {
+    const ci = a.ci_low != null ? `[${sg(a.ci_low)}, ${sg(a.ci_high)}]` : "—";
+    const ord = Object.entries(s.by_order || {}).filter(([, v]) => v.n)
+      .map(([g, v]) => `${esc(g)}: n=${v.n}, <span class="${cls(v.avg_r)}">${sg(v.avg_r)}R</span>`).join(" · ");
+    body = `<div class="kpis" style="margin:8px 0">
+        <div class="kpi"><div class="l">Хаагдсан санаа</div><div class="v">${a.n}</div></div>
+        <div class="kpi"><div class="l">Дундаж (зардлын дараа)</div><div class="v ${cls(a.avg_r)}">${sg(a.avg_r)}R</div></div>
+        <div class="kpi"><div class="l">95% итгэлийн завсар</div><div class="v">${ci}</div></div>
+        <div class="kpi"><div class="l">Эерэг R-тэй</div><div class="v">${(100 * a.win_rate).toFixed(0)}%</div></div></div>
+      <div class="banner" style="margin-top:0">${esc(s.verdict || "")}</div>`
+      + (ord ? `<div style="margin-top:8px; font-size:13px"><b>Захиалгаар:</b> ${ord}</div>` : "");
+  }
+  el.innerHTML = `<h2>Forward test — санаануудын бодит үр дүн</h2>${body}
+    <p class="sub" style="margin:8px 0 0">Хүлээгдэж/нээлттэй: ${s.pending ?? 0} · биелээгүй: ${s.expired ?? 0}${when ? " · " + when : ""} · ${more}</p>`;
+  el.hidden = false;
 }
 $("#rep").onchange = e => loadReport(e.target.value).then(() => { if (VIEW === "risk") runCalc(); });
 
@@ -1280,7 +1311,7 @@ async function poll(kind) {
       if (kind === "ideas") {
         if (st.code === 0) await loadList();
         else alert("Бот алдаатай дууслаа — «Лог» дэлгэцийг харна уу.");
-      } else renderReview(st.result || []);
+      } else { renderReview(st.result || []); loadForward(); }
       return;
     }
   } finally { isPolling = false; busy(false); if (MODE.public) { MODE = await getJ("/api/mode"); cooldownTick(); } }

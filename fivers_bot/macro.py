@@ -113,6 +113,8 @@ Y2_SERIES = {"USD": "DGS2", "EUR": "ECB_Y2"}       # бусад валютын 2
 SERIES_START = "2008-01-01"
 Y2_CHG = 20                                        # хүүний зөрүүний momentum (арилжааны өдөр)
 MACRO_FILE = "macro_series.parquet"
+FRED_TIMEOUT = (10, 45)                            # (холболт, уншилт) сек — гацсан холболтыг удаан хүлээхгүй
+ECB_TIMEOUT = (10, 60)
 
 
 def _fred_one(sid: str, start: str = SERIES_START) -> tuple:
@@ -121,13 +123,13 @@ def _fred_one(sid: str, start: str = SERIES_START) -> tuple:
     key = os.environ.get("FRED_API_KEY", "").strip()
     if key:
         r = requests.get(FRED_API, params={"series_id": sid, "api_key": key, "file_type": "json",
-                                           "observation_start": start}, timeout=60)
+                                           "observation_start": start}, timeout=FRED_TIMEOUT)
         r.raise_for_status()
         obs = r.json().get("observations", [])
         s = pd.Series({o["date"]: o["value"] for o in obs}, dtype="object")
         src = "FRED API"
     else:
-        r = requests.get(FRED_CSV.format(sid=sid), timeout=60, headers={"User-Agent": "Mozilla/5.0 (fx-research)"})
+        r = requests.get(FRED_CSV.format(sid=sid), timeout=FRED_TIMEOUT, headers={"User-Agent": "Mozilla/5.0 (fx-research)"})
         r.raise_for_status()
         t = pd.read_csv(io.StringIO(r.text))
         s = pd.Series(t.iloc[:, 1].values, index=t.iloc[:, 0].values, dtype="object")
@@ -142,7 +144,7 @@ def _fred_one(sid: str, start: str = SERIES_START) -> tuple:
 
 def _ecb_y2(start: str = SERIES_START) -> pd.Series:
     import requests
-    r = requests.get(ECB_2Y.format(start=start), timeout=90, headers={"User-Agent": "Mozilla/5.0 (fx-research)"})
+    r = requests.get(ECB_2Y.format(start=start), timeout=ECB_TIMEOUT, headers={"User-Agent": "Mozilla/5.0 (fx-research)"})
     r.raise_for_status()
     t = pd.read_csv(io.StringIO(r.text), usecols=["TIME_PERIOD", "OBS_VALUE"])
     s = pd.Series(pd.to_numeric(t["OBS_VALUE"], errors="coerce").values,
@@ -164,16 +166,19 @@ def macro_series(root: str, max_age_h: float = 12) -> tuple:
                 return old, {"sources": {"cache": "cache/" + MACRO_FILE}, "warnings": [], "cached": True}
         except Exception:  # noqa: BLE001
             old = None
+    # Цувралуудыг ЗЭРЭГ татна: FRED заримдаа гацдаг тул дараалан татахад (5 × 60 сек + ECB) санаа гаргах ажил 12 цаг
+    # тутам хэдэн минут удааширдаг байв. Одоо хамгийн удаан нэгнийхээ хугацаагаар дуусна.
+    from concurrent.futures import ThreadPoolExecutor
+    jobs = {sid: (lambda s=sid: _fred_one(s)) for sid in FRED_IDS}
+    jobs["ECB_Y2"] = lambda: (_ecb_y2(), "ECB Data Portal")
     cols, srcs, warns = {}, {}, []
-    for sid in FRED_IDS:
-        try:
-            cols[sid], srcs[sid] = _fred_one(sid)
-        except Exception as e:  # noqa: BLE001
-            warns.append(f"{sid}: {str(e)[:100]}")
-    try:
-        cols["ECB_Y2"], srcs["ECB_Y2"] = _ecb_y2(), "ECB Data Portal"
-    except Exception as e:  # noqa: BLE001
-        warns.append(f"ECB_Y2: {str(e)[:100]}")
+    with ThreadPoolExecutor(max_workers=len(jobs)) as ex:
+        futs = {name: ex.submit(fn) for name, fn in jobs.items()}
+        for name, fu in futs.items():
+            try:
+                cols[name], srcs[name] = fu.result()
+            except Exception as e:  # noqa: BLE001
+                warns.append(f"{name}: {str(e)[:100]}")
     if not cols:
         return old, {"sources": {}, "warnings": warns + (["бүх цуврал амжилтгүй — хуучин кэш"] if old is not None else []),
                      "cached": old is not None}

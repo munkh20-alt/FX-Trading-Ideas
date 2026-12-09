@@ -206,16 +206,21 @@ def refresh(root: str, max_age_s: float = REFRESH_S, scorer=None) -> tuple:
     old = load_cache(root)
     if os.path.exists(path) and time.time() - os.path.getmtime(path) < max_age_s:
         return old, {"cached": True, "sources": {}, "scorer": (old["scorer"].iloc[-1] if len(old) else None)}
+    # Эх сурвалжуудыг ЗЭРЭГ татна — GDELT (40 сек хүртэл) ба төв банкны RSS-ийг дараалан хүлээхгүй
+    from concurrent.futures import ThreadPoolExecutor
     arts, src = [], {}
-    for name, fn in (("Finnhub", from_finnhub), ("GDELT", from_gdelt), ("Төв банк RSS", lambda: from_central_banks(root))):
-        try:
-            got = fn()
-            arts += got
-            src[name] = {"ok": True, "n": len(got)}
-        except LookupError as e:
-            src[name] = {"ok": False, "skipped": True, "msg": str(e)}
-        except Exception as e:  # noqa: BLE001
-            src[name] = {"ok": False, "msg": str(e)[:140]}
+    jobs = (("Finnhub", from_finnhub), ("GDELT", from_gdelt), ("Төв банк RSS", lambda: from_central_banks(root)))
+    with ThreadPoolExecutor(max_workers=len(jobs)) as ex:
+        futs = [(name, ex.submit(fn)) for name, fn in jobs]
+        for name, fu in futs:
+            try:
+                got = fu.result()
+                arts += got
+                src[name] = {"ok": True, "n": len(got)}
+            except LookupError as e:
+                src[name] = {"ok": False, "skipped": True, "msg": str(e)}
+            except Exception as e:  # noqa: BLE001
+                src[name] = {"ok": False, "msg": str(e)[:140]}
     seen = set(old["url"]) if len(old) else set()
     new = []
     for a in arts:

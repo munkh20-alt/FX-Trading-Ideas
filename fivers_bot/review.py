@@ -21,6 +21,10 @@ from .data import DataError, fetch_h1_since
 EXPIRY_HOURS = 120  # 5 хоног
 NY = "America/New_York"
 RESOLVED = ("WIN", "LOSS", "TIME")
+FINAL = RESOLVED + ("EXPIRED",)     # дахин өөрчлөгдөхгүй үр дүн → кэшлэнэ (дараагийн шалгалтад үнэ дахин татахгүй)
+REVIEW_VERSION = 2                  # simulate/apply_cost/давхардлын дүрэм өөрчлөгдвөл нэмэгдүүлнэ → хуучин кэш хүчингүй
+CACHE_FILE = "review_cache.json"    # cache/ доторх: хаагдсан санааны үр дүн
+SUMMARY_FILE = "forward_test.json"  # cache/ доторх: сүүлийн forward-test тойм (самбарын «Тойм» карт)
 
 
 def intraday(idea: dict) -> bool:
@@ -124,10 +128,48 @@ def _end_time(res: dict, created: pd.Timestamp) -> Optional[pd.Timestamp]:
     return None                                            # PENDING / OPEN
 
 
-def review_all(report_dir: str, fetch=None) -> List[dict]:
-    """Бүх бодит тайлангийн санааг (лоттой + зөвхөн ажиглах) цаг хугацааны дарааллаар шалгана. fetch — тестэд."""
+def _row_key(file: str, symbol: str, side: str) -> str:
+    return f"{file}|{symbol}|{side}"
+
+
+def _cache_load(path: Optional[str]) -> Dict[str, dict]:
+    """Хаагдсан санааны өмнөх үр дүн {түлхүүр: мөр}. Хувилбар зөрвөл (дүрэм өөрчлөгдсөн) хоосон."""
+    if not path:
+        return {}
+    try:
+        with open(path, encoding="utf-8") as fh:
+            c = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    rows = c.get("rows") if isinstance(c, dict) and c.get("version") == REVIEW_VERSION else None
+    return rows if isinstance(rows, dict) else {}
+
+
+def _atomic_json(path: str, obj) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def _cache_save(path: Optional[str], rows: List[dict]) -> None:
+    if not path:
+        return
+    keep = {_row_key(r["file"], r["symbol"], r["side"]): r for r in rows if r.get("status") in FINAL}
+    try:
+        _atomic_json(path, {"version": REVIEW_VERSION, "rows": keep})
+    except OSError:
+        pass
+
+
+def review_all(report_dir: str, fetch=None, cache_path: Optional[str] = None) -> List[dict]:
+    """Бүх бодит тайлангийн санааг (лоттой + зөвхөн ажиглах) цаг хугацааны дарааллаар шалгана. fetch — тестэд.
+    cache_path — өгвөл хаагдсан (WIN/LOSS/TIME/EXPIRED) санааг дахин шалгахгүй: зөвхөн шинэ, хүлээгдэж/нээлттэй
+    байгаа санааны үнийг татна (тайлан олшрох тусам удаашрахгүй — санаа гаргах бүрийн дараа автоматаар ажиллана)."""
     fetch = fetch or fetch_h1_since
     files = sorted(glob.glob(os.path.join(report_dir, "ideas_*.json")))
+    known = _cache_load(cache_path)
     rows = []
     try:
         with open(os.path.join(os.path.dirname(os.path.abspath(report_dir)), "config.json"), encoding="utf-8") as fh:
@@ -151,6 +193,11 @@ def review_all(report_dir: str, fetch=None) -> List[dict]:
             k = (idea["symbol"], idea["side"])
             if k in busy_until and (busy_until[k] is None or created < busy_until[k]):
                 continue                                     # өмнөх тайлангийн ижил санаа идэвхтэй — давхар тоолохгүй
+            old = known.get(_row_key(os.path.basename(f), idea["symbol"], idea["side"]))
+            if old and old.get("status") in FINAL:
+                rows.append(old)
+                busy_until[k] = _end_time(old, created)
+                continue
             base = {"file": os.path.basename(f), "symbol": idea["symbol"], "side": idea["side"],
                     "grade": idea.get("grade"), "ev_grade": idea.get("ev_grade") or "", "score": idea.get("score"),
                     "kind": idea.get("kind"), "order_type": idea.get("order_type"), "setup": idea.get("setup"),
@@ -172,12 +219,48 @@ def review_all(report_dir: str, fetch=None) -> List[dict]:
             res = apply_cost(simulate(idea, h1), idea, inst_by.get(idea["symbol"], {}))
             rows.append({**base, **res})
             busy_until[k] = _end_time(res, created)
+    _cache_save(cache_path, rows)
     try:
         from . import storage
         storage.save_reviews(rows)
     except Exception:  # noqa: BLE001
         pass
     return rows
+
+
+def save_summary(root: str, summary: dict) -> None:
+    """Сүүлийн forward-test тоймыг cache/forward_test.json-д хадгална (самбарын «Тойм» карт уншина)."""
+    try:
+        _atomic_json(os.path.join(root, "cache", SUMMARY_FILE),
+                     {"time": pd.Timestamp.now(tz="UTC").isoformat(), "summary": summary})
+    except OSError:
+        pass
+
+
+def load_summary(root: str) -> dict:
+    try:
+        with open(os.path.join(root, "cache", SUMMARY_FILE), encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def refresh(root: str, fetch=None) -> dict:
+    """Кэштэй бүрэн forward test: мөрүүд + тойм, тоймыг хадгална. CLI, самбар, санаа гаргасны дараа — нэг л зам."""
+    rows = review_all(os.path.join(root, "reports"), fetch=fetch, cache_path=os.path.join(root, "cache", CACHE_FILE))
+    s = summarize(rows)
+    save_summary(root, s)
+    return {"rows": rows, "summary": s}
+
+
+def summary_line(s: dict) -> str:
+    """Нэг мөр: «Forward test: 50 хаагдсан, дундаж +0.327R (95%: -0.056…+0.709) — дүгнэлт»."""
+    a = s.get("all") or {}
+    if not a.get("n"):
+        return f"Forward test: хаагдсан санаа алга (хүлээгдэж/нээлттэй {s.get('pending', 0)})."
+    ci = f" (95%: {a['ci_low']:+.3f}…{a['ci_high']:+.3f})" if a.get("ci_low") is not None else ""
+    return f"Forward test: {a['n']} хаагдсан, дундаж {a['avg_r']:+.3f}R{ci} — {s.get('verdict', '')}"
 
 
 def _stats(rs: List[dict]) -> dict:

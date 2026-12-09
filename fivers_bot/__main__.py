@@ -23,7 +23,6 @@ from .backtest import load_calibration
 from .research import load_target_curve
 from .scenario import base_2r, prob as scenario_prob
 from .consensus import consensus, key, load_views, prune, save_view, validate
-from .review import review_all
 from .risk import allocate
 from .strategy import analyze_all, apply_extra, apply_institutional, apply_profiles, grade_from_ev, select
 
@@ -429,7 +428,21 @@ def run_ideas(args, cfg):
         storage.log_signals(os.path.basename(path), report)
     except Exception as e:  # noqa: BLE001 — бүртгэл нь туслах; тайланг зогсоохгүй
         print(f"(SQLite-д бүртгэж чадсангүй: {e})")
+    if not args.synthetic and os.environ.get("FXBOT_PUBLIC") != "1":
+        _auto_forward_test()
     return 0
+
+
+def _auto_forward_test() -> None:
+    """Санаа гаргасны дараа forward test-ийг шинэчилнэ (кэштэй: зөвхөн шинэ, хүлээгдэж/нээлттэй санааны үнийг татна).
+    Санааны бодит үр дүн самбарын «Тойм»-д байнга харагдана. Алдаа гарвал тайланд нөлөөлөхгүй."""
+    from .review import refresh, summary_line
+    t0 = time.monotonic()
+    try:
+        s = refresh(HERE)["summary"]
+        print(f"\n{summary_line(s)}  ({time.monotonic() - t0:.0f} сек; дэлгэрэнгүй: python -m fivers_bot review)")
+    except Exception as e:  # noqa: BLE001
+        print(f"\n(Forward test шинэчилж чадсангүй: {e})")
 
 
 def print_report(ideas, s, cfg, now, failed, synthetic):
@@ -527,8 +540,9 @@ def print_report(ideas, s, cfg, now, failed, synthetic):
 
 
 def run_review(args, cfg):
-    from .review import summarize
-    rows = review_all(os.path.join(HERE, "reports"))
+    from .review import refresh
+    res = refresh(HERE)
+    rows, s = res["rows"], res["summary"]
     if not rows:
         print("Үнэлэх бодит санаа алга (reports/ideas_*.json). Эхлээд ботыг ажиллуулна уу.")
         return 0
@@ -538,7 +552,6 @@ def run_review(args, cfg):
     for r in rows:
         print(f"{r['file']:<26}{r['symbol']:<10}{r.get('side', ''):<6}{(r.get('order_type') or ''):<9}"
               f"{(r.get('ev_grade') or '—'):<4}{'ажиглах' if r.get('paper') else 'лоттой':<9}{r['status'][:30]:<10}{r['r']:>7}")
-    s = summarize(rows)
     a = s["all"]
     print(f"\nХаагдсан: {a['n']}   хүлээгдэж/нээлттэй: {s['pending']}   биелээгүй (хугацаа дууссан): {s['expired']}")
     if a["n"]:

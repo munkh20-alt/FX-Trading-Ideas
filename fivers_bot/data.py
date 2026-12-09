@@ -109,15 +109,19 @@ def closed_h4(h4: pd.DataFrame, now) -> pd.DataFrame:
     return h4[h4.index + pd.Timedelta(hours=4) <= pd.Timestamp(now)]
 
 
+RETRY_DELAYS = (1.5, 4.0)   # Yahoo түр хоосон хариу/алдаа өгдөг («possibly delisted») — 2 удаа, хүлээлтээ уртасгаж дахин оролдоно
+
+
 def _download(ticker: str, **kw) -> pd.DataFrame:
     import yfinance as yf
     last = None
-    for _ in range(2):  # Yahoo заримдаа түр алдаа өгдөг — нэг удаа дахин оролдоно
+    for attempt in range(len(RETRY_DELAYS) + 1):
         try:
             return _clean(yf.Ticker(ticker).history(auto_adjust=False, **kw))
         except Exception as e:  # noqa: BLE001 — yfinance олон төрлийн алдаа шиддэг
             last = e
-            time.sleep(1.5)
+            if attempt < len(RETRY_DELAYS):
+                time.sleep(RETRY_DELAYS[attempt])
     raise DataError(f"{ticker}: {last}")
 
 
