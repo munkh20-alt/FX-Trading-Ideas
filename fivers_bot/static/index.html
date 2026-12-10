@@ -154,6 +154,11 @@ button.chip.on { background: var(--accent-bg); color: var(--accent); border-colo
 .chips { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .chips .chip { font-weight: 600; font-size: 12.5px; }
 .card.dim { opacity: .62; }
+.box.gold { border-color: #b8913a; background: linear-gradient(180deg, rgba(212,175,55,.10), transparent 70%), var(--panel); }
+.gold h2 { color: #d4af37; }
+.gold .glist { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.5; }
+.gold .gcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px; margin-top: 10px; }
+.gold .gcols h3 { font-size: 13px; margin: 0 0 4px; color: var(--muted); font-weight: 600; }
 .side { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; }
 .copy { font-size: 11.5px; padding: 4px 8px; width: 100%; }
 input.mt5 { width: 108px; padding: 2px 6px; font-size: 13px; text-align: right; }
@@ -326,6 +331,7 @@ a { color: var(--accent); }
 
     <section id="view-overview">
       <div class="kpis" id="kpis"></div>
+      <div class="box gold" id="gold" hidden></div>
       <div class="cols2">
         <div class="box"><h2>Шилдэг санаанууд</h2><div class="scroll"><table class="rv" id="ovideas"></table></div></div>
         <div class="box"><h2>Зах зээлийн төлөв</h2><div class="mini" id="ovmarket"></div></div>
@@ -352,7 +358,7 @@ a { color: var(--accent); }
       </div>
     </section>
 
-    <section id="view-ideas" hidden><div class="grid" id="ideas"></div></section>
+    <section id="view-ideas" hidden><div class="box gold" id="gold2" hidden></div><div class="grid" id="ideas"></div></section>
 
     <section id="view-trades" hidden>
       <div class="controls" style="margin:12px 0 8px"><button id="trbtn">⟳ Шинэчлэх</button><span class="sub" id="trmeta"></span></div>
@@ -864,6 +870,9 @@ function render(rep) {
   const grp = (title, sub, xs) => xs.length ? `<h2 class="grph" style="grid-column:1/-1;margin:6px 0 0">${title} <span class="meta">(${xs.length})</span></h2><div class="sub" style="grid-column:1/-1;margin-top:-4px">${sub}</div>` + xs.map(([i, n]) => card(i, n)).join("") : "";
   $("#ideas").innerHTML = rep.ideas.length ? grp("Арилжаалах боломжтой", "EV > 0, лот тооцсон.", tr)
     + grp("Ажиглалтын жагсаалт", "EV ≤ 0, нотолгоо сул эсвэл төсөв/маржин/спредээр лот 0 — арилжаалахгүй, зөвхөн ажиглана.", wl) : `<div class="empty">Санаа алга.</div>`;
+  $("#gold").hidden = $("#gold2").hidden = !rep.gold;
+  $("#gold").innerHTML = goldPanel(rep.gold, false);
+  $("#gold2").innerHTML = goldPanel(rep.gold, true);
   renderMarket(); renderCalendar(); renderRisk(); renderRail(); applyLive(); renderDeskBar(); renderHero();
   // ---- Графикийн символын жагсаалт
   const cur = $("#chsym").value, syms = ins.length ? ins.map(x => x.symbol) : rep.ideas.map(i => i.symbol);
@@ -872,6 +881,35 @@ function render(rep) {
   $("#chsym").value = syms.includes(cur) ? cur : (rep.ideas[0] ? rep.ideas[0].symbol : syms[0] || "");
   $("#srcnotes").innerHTML = [...(rep.data_errors || []), ...(rep.closed_markets || []), ...(rep.institutional_notes || [])].map(x => `<li>${esc(x)}</li>`).join("") || "<li>Тэмдэглэл алга.</li>";
   if (VIEW === "chart") loadChart();
+}
+
+// ---------------------------------------------------------------- Алтны тойм
+function goldPanel(g, full) {
+  if (!g) return "";
+  const p = x => x == null ? "—" : Number(x).toLocaleString("en-US", {maximumFractionDigits: x >= 1000 ? 0 : 2});
+  const eff = e => e > 0 ? `<span class="pos">▲ дэмжинэ</span>` : e < 0 ? `<span class="neg">▼ дарамт</span>` : `<span class="meta">• холимог</span>`;
+  const lv = g.levels || {}, b = g.banks, gi = g.idea;
+  let h = `<h2>Алтны тойм · XAUUSD <span class="meta">$${p(g.price)} · 1 өдөр ${sgn(g.chg_1d, 2, "%")} · 20 өдөр ${sgn(g.chg_20d, 2, "%")}</span></h2>
+    <div style="font-size:14.5px;margin-top:4px">${esc(g.headline)}</div>
+    <ul class="glist">${(g.explain || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  if (!full) return h + `<div class="sub" style="margin-top:6px">Дэлгэрэнгүй (макро хүчин зүйл, хувилбар, нөхцөлт төлөвлөгөө) — «Санаанууд» дэлгэцэд.</div>`;
+  h += `<div class="gcols">
+    <div><h3>Макро хүчин зүйлс</h3><div class="mini">${(g.drivers || []).map(d => `<div class="row" title="${esc(d.text)}"><span class="meta">${esc(d.name)}</span><span>${esc(d.value)} ${eff(d.effect)}</span></div>`).join("") || `<div class="empty">Өгөгдөл алга.</div>`}</div>
+      <div class="sub" style="margin-top:4px">${(g.drivers || []).filter(d => d.effect || /Өндөр|холимог/.test(d.text)).map(d => esc(d.text)).join(" ")}</div></div>
+    <div><h3>Түвшин ба техник</h3><div class="mini">
+      <div class="row"><span class="meta">Эсэргүүцэл</span><span>${(lv.resistance || []).map(p).join(" · ") || "—"}</span></div>
+      <div class="row"><span class="meta">Дэмжлэг</span><span>${(lv.support || []).map(p).join(" · ") || "—"}</span></div>
+      <div class="row"><span class="meta">20 өдрийн муж</span><span>${p(lv.low20)} – ${p(lv.high20)}</span></div>
+      <div class="row"><span class="meta">EMA50 / EMA200 (D1)</span><span>${p(g.ema50)} / ${p(g.ema200)}</span></div>
+      <div class="row"><span class="meta">RSI(D1) · ATR</span><span>${g.rsi_d1 ?? "—"} · $${p(g.atr_d1)} (${g.atr_pct}%)</span></div></div></div>
+    <div><h3>Хувилбарууд</h3><div class="mini">${(g.scenarios || []).map(x => `<div class="row"><span><b>${esc(x.name)}</b> <span class="meta">${esc(x.trigger)}</span></span><span>${x.target ? "→ " + p(x.target) : ""}</span></div><div class="sub" style="margin:-2px 0 4px">${esc(x.drivers)}</div>`).join("") || `<div class="empty">—</div>`}</div></div>
+    <div><h3>Нөхцөлт төлөвлөгөө <span class="meta">(тестлэгдээгүй · лот 0)</span></h3><div class="mini">${(g.plan || []).map(x => `<div class="row"><span><span class="tag ${x.side}">${x.side}</span> ${p(x.entry)}</span><span class="meta">SL ${p(x.stop)} · TP1 ${p(x.tp1)} · R:R ${x.rr}</span></div><div class="sub" style="margin:-2px 0 4px">${esc(x.why)}</div>`).join("") || `<div class="empty">Тохирох түвшин алга.</div>`}</div>
+      ${gi ? `<div class="sub" style="margin-top:4px">Ботын санаа: <b>${esc(gi.side)} ${esc(gi.setup)}</b> ${p(gi.entry)} · EV ${gi.expected_r == null ? "—" : sgn(gi.expected_r, 2, "R")} · ${gi.chosen ? "шилдэг санаанд орсон" : "сонголтод ороогүй, тогтмол харуулж байна"}</div>` : ""}</div>
+  </div>`;
+  if (b && b.n) h += `<div class="sub" style="margin-top:10px"><b>Банкны зорилтууд</b> (сүүлийн 120 хоног): медиан $${p(b.median)} (${sgn(b.vs_price_pct, 1, "%")}) — ` +
+    b.targets.map(t => `${esc(t.source)} $${p(t.target)} (${esc(t.horizon)}, ${esc(t.published)}${t.verified ? "" : ", шалгаагүй"})`).join(" · ") + `</div>`;
+  if ((g.events || []).length) h += `<div class="sub" style="margin-top:6px"><b>Ойрын 7 хоногийн АНУ-ын чухал мэдээ</b> <span class="meta">(таны цагаар)</span>: ` + g.events.map(e => `${fmtDT(new Date(e.time))} ${esc(e.title)}`).join(" · ") + `</div>`;
+  return h + `<div class="sub" style="margin-top:8px">${esc(g.note)}</div>`;
 }
 
 // ---------------------------------------------------------------- Зах зээл

@@ -264,6 +264,14 @@ def run_ideas(args, cfg):
         for i in chosen:
             del i.warnings[marks[id(i)]:]
     summary["analyzed"] = len(ideas)
+    # Алт — санаа гаргах бүрт харуулна (config: technical.gold_focus). Сонголтод ороогүй бол лот 0, ажиглах.
+    gold_on = tcfg.get("gold_focus", True)
+    gold_idea = next((i for i in ideas if i.symbol == "XAUUSD"), None)
+    gold_chosen = gold_idea is not None and gold_idea in chosen
+    if gold_on and gold_idea is not None and not gold_chosen:
+        gold_idea.lots, gold_idea.risk_pct, gold_idea.risk_usd, gold_idea.observe_only = 0, 0.0, 0.0, True
+        gold_idea.warnings.append("Алт — санаа бүрт тогтмол харуулдаг; шилдэг санааны сонголтод ороогүй тул лот 0, зөвхөн ажиглах")
+        chosen.append(gold_idea)
     acc_c = cfg["account"]
     if acc_c.get("source") == "mt5" and acc_c.get("free_margin") and any(i.lots for i in chosen):
         from .risk import apply_margin_cap
@@ -415,7 +423,17 @@ def run_ideas(args, cfg):
         market = snapshot(insts, data, ideas, corr, icfg.get("_events"), now)
     except Exception as e:  # noqa: BLE001 — харуулах өгөгдөл; санааг зогсоохгүй
         market = {"error": str(e)}
-    report = {"created_utc": now.isoformat(), "synthetic": bool(args.synthetic), "account": cfg["account"],
+    gold_brief = None
+    if gold_on and "XAUUSD" in data:
+        from . import gold as goldm
+        try:
+            g1, g4, glive, _ = data["XAUUSD"]
+            gold_brief = goldm.brief(g1, g4, glive, now, gold_idea, us_now, cx_now, views,
+                                     market.get("calendar") if isinstance(market, dict) else None, gold_chosen)
+            goldm.print_brief(gold_brief)
+        except Exception as e:  # noqa: BLE001 — тойм; санааг зогсоохгүй
+            inst_notes.append(f"Алтны тойм тооцож чадсангүй: {str(e)[:120]}")
+    report = {"created_utc": now.isoformat(), "synthetic": bool(args.synthetic), "account": cfg["account"], "gold": gold_brief,
               "summary": summary, "ideas": [i.to_dict() for i in chosen], "data_errors": failed, "closed_markets": closed, "market": market,
               "us_macro": us_now, "cross_asset": cx_now,
               "rates": {k: round(v, 6) for k, v in rates.items()},
