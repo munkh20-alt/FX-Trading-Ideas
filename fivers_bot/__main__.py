@@ -476,13 +476,16 @@ def print_report(ideas, s, cfg, now, failed, synthetic):
             print(f"    Түүхэн бодит хувь: ижил төрлийн {i.hist_n:,} санааны {100 * i.hist_win_rate:.0f}% нь TP1-д хүрсэн "
                   f"(дундаж {i.hist_avg_r:+.2f}R)")
         if i.expected_r is not None:
-            how = "research сегмент" if i.ev_method == "segment" else f"түүхэн хувь, R:R {i.rr}"
+            w = i.ev_waterfall or {}
+            how = (f"research сегмент «{w['segment']}»" if w.get("segment") else "research сегмент") \
+                if i.ev_method == "segment" else f"түүхэн хувь, R:R {i.rr}"
             print(f"    Хүлээгдэх утга: {i.expected_r:+.2f}R ({how}, зардал тооцсон)  EV үнэлгээ: {i.ev_grade or '—'}"
                   + (f"  (95% доод {i.ev_low:+.2f}R)" if i.ev_low is not None else ""))
-            w = i.ev_waterfall or {}
             if "gross_r" in w:
                 print(f"    EV задаргаа: зардлын өмнө {w['gross_r']:+.2f} − спред/гулсалт {w['spread_slip_r']:.2f} − шимтгэл "
                       f"{w['comm_r']:.2f} − своп {w['swap_r']:.2f} = {w['net_r']:+.2f}R")
+        if i.cost_note:
+            print(f"    {i.cost_note}")
         if i.hold_plan:
             print(f"    Барих хугацаа: {i.hold_plan}")
         if i.action_hint:
@@ -665,6 +668,56 @@ def _wilson_low(p: float, n: int, z: float = 1.96) -> Optional[float]:
     return (c - m) / d
 
 
+def _entry_cost(i, ins: dict, cfg: dict, dist: float):
+    """Орох зардал (R) research-тэй ижил аргаар (costs.trade_cost): спред + гулсалт (MARKET бол + спредийн 25%) + шимтгэл.
+    Своп ороогүй. Спред: MT5-ийн одоогийн үнэ, байхгүй бол хэрэгслийн ердийн спредийн лавлагаа (config spread_typ,
+    `python -m fivers_bot costs --apply`). → (зардал, "mt5" | "ref"), тооцох боломжгүй бол (None, "")."""
+    from .costs import MARKET_SLIP_SPREAD
+    if dist <= 0:
+        return None, ""
+    sp, src = i.spread_r, "mt5"
+    if sp is None:
+        ref = ins.get("cost_ref_price")
+        if not ref or ins.get("spread_typ") is None:
+            return None, ""
+        sp, src = float(ins["spread_typ"]) / float(ref) * i.entry / dist, "ref"
+    slip = float(cfg.get("costs", {}).get("slippage_r", 0.01))
+    extra = MARKET_SLIP_SPREAD * sp if i.order_type == "MARKET" else 0.0
+    return round(sp + extra + slip + (i.comm_r or 0.0), 4), src
+
+
+def _apply_cost_split(i, segs, prof) -> None:
+    """Research-ийн зардлын хуваалт (research.cost_split): тухайн төрөл×захиалгад хямд/үнэтэй хагасын ялгаа сургалт,
+    баталгаажуулалт, шалгалт гурвуулаанд тогтвортой (robust) бол л хэрэглэнэ. Хуваалтыг 0 шөнийн (t2_n0) дүрмээр
+    хэмждэг — своп орохгүй тул орох зардлын нөлөө цэвэр. 0 шөнийн профайлд EV = тухайн хагасын дундаж; бусад профайлд
+    үнэтэй хагас бол нотолгоо сул (лот 0) болж, жагсаалтын сүүлд орно (strategy.select)."""
+    if i.cost_r is None:
+        return
+    src = "MT5-ийн одоогийн спредээр" if i.cost_src == "mt5" else "ердийн спредийн лавлагаагаар"
+    cs = ((segs or {}).get(f"{i.kind}|{i.order_type}|t2_n0") or {}).get("cost_split")
+    if not cs or not cs.get("robust"):
+        i.cost_note = f"Орох зардал {i.cost_r:.3f}R ({src})" + (
+            " — research: энэ төрөл/захиалгад хямд ба үнэтэй санааны үр дүнгийн ялгаа батлагдаагүй тул EV-д нөлөөлөхгүй"
+            if cs else "")
+        return
+    dear = i.cost_r > cs["thr"]
+    b = cs["dear" if dear else "cheap"]
+    a = b.get("all") or {}
+    avg = a.get("avg")
+    word = "үнэтэй" if dear else "хямд"
+    i.cost_bucket = "dear" if dear else "cheap"
+    i.cost_note = (f"Орох зардал {i.cost_r:.3f}R ({src}) — {word} хагас (босго {cs['thr']:.3f}R). Research: энэ "
+                   f"төрөл/захиалгын {word} хагас 0 шөнө барихад дунджаар {avg or 0.0:+.3f}R (n={a.get('n')}, z={cs['z']:+.1f})")
+    if prof and prof.get("max_hold_nights") == 0 and avg is not None:
+        i.expected_r, i.ev_method = round(float(avg), 4), "segment"
+        i.ev_low = round(float(avg) - 1.96 * float(a.get("se") or 0.0), 4)
+        i.ev_waterfall = {"net_r": i.expected_r, "segment": f"{i.kind} {i.order_type} 0 шөнө · {word} хагас",
+                          "n": a.get("n"), "test_r": (b.get("test") or {}).get("avg")}
+    if dear:
+        i.warnings.append(f"Зардал өндөр ({i.cost_r:.3f}R > {cs['thr']:.3f}R): research-ээр энэ төрлийн үнэтэй хагас "
+                          f"тогтвортой алдагдалтай ({avg or 0.0:+.3f}R) — зөвхөн ажиглах; спред хэвийн болтол хүлээ")
+
+
 def _attach_costs_ev(i, ins: dict, cfg: dict, cal, curve, cost_r: float, q, segs=None, prof=None) -> None:
     """Санааны зардал (спред, шимтгэл, своп) ба түүхэн хувиар хүлээгдэх утга (R), нотолгоог тооцно.
     Лот хуваарилахаас өмнө дуудна (EV шүүлтүүр). q = MT5-ийн одоогийн үнэ (байхгүй бол None)."""
@@ -689,22 +742,22 @@ def _attach_costs_ev(i, ins: dict, cfg: dict, cal, curve, cost_r: float, q, segs
         elif i.spread_r > 0.15:
             i.warnings.append(f"Спред өргөн байна: SL зайн {100 * i.spread_r:.0f}% — зах зээл хаалттай/идэвх багатай үе байж болно, "
                               f"спред хэвийн болтол хүлээ")
+    # Санаа бүрийн орох зардал (research-тэй ижил арга). Спред+гулсалтын хэсэг нь EV-д; MT5 ба лавлагаагүй бол тогтмол cost_r.
+    i.cost_r, i.cost_src = _entry_cost(i, ins, cfg, dist)
+    spread_cost = (i.cost_r - (i.comm_r or 0.0)) if i.cost_r is not None else cost_r
     if cal:
         k = cal.get("by_kind", {}).get(i.kind)
         src = k if k and k["n"] >= 300 else {"win_rate": cal["base_win_rate"], "avg_r": cal["avg_r"], "n": cal["resolved"]}
         i.hist_win_rate, i.hist_avg_r, i.hist_n = src["win_rate"], src["avg_r"], src["n"]
         # Хүлээгдэх утга (R): түүхэн хувийг энэ санааны R:R-д хөрвүүлж (зорилт холдох тусам магадлал буурна)
         p = scenario_prob(i.rr, base_2r(cal, i.kind, curve), 2.0, curve)
-        # Зардал: одоогийн бодит спред + гулсалт (MT5-гүй бол түүхэн тестийн суурь зардал) + шимтгэл + своп
-        slip = float(cfg.get("costs", {}).get("slippage_r", 0.01))
-        cost_i = (i.spread_r + slip if i.spread_r is not None else cost_r) + (i.comm_r or 0.0) + (i.swap_r or 0.0)
+        # Зардал: спред + гулсалт (MT5-ийн одоогийн спред, эсвэл ердийн спредийн лавлагаа) + шимтгэл + своп
+        cost_i = spread_cost + (i.comm_r or 0.0) + (i.swap_r or 0.0)
         i.expected_r = None if p is None else round(p * i.rr - (1.0 - p) - cost_i, 2)
         # Confidence (эрэмбийн оноо) ба Probability (түүхэн магадлал)-ийг тусад нь харуулна
         i.prob_tp1 = p
         rr2 = abs(i.tp2 - i.entry) / abs(i.entry - i.stop) if i.entry != i.stop else 0.0
         i.prob_tp2 = scenario_prob(rr2, base_2r(cal, i.kind, curve), 2.0, curve)
-    slip = float(cfg.get("costs", {}).get("slippage_r", 0.01))
-    spread_cost = (i.spread_r + slip) if i.spread_r is not None else cost_r
     if i.expected_r is not None:
         i.ev_method = "curve"
         gross = round(i.expected_r + spread_cost + (i.comm_r or 0.0) + (i.swap_r or 0.0), 3)
@@ -719,6 +772,7 @@ def _attach_costs_ev(i, ins: dict, cfg: dict, cal, curve, cost_r: float, q, segs
     if prof and prof.get("max_hold_nights") == 0:
         i.hold_plan = "Шөнө барихгүй: Нью-Йоркийн 16:45-аас (своп бодогдохоос) өмнө хаана"
         i.hold_nights, i.swap_r = 0.0, 0.0
+        i.warnings = [w for w in i.warnings if not w.startswith("Своп өндөр")]   # шөнө барихгүй тул своп төлөхгүй
         seg = (segs or {}).get(f"{i.kind}|{i.order_type}|t2_n0")
         if seg and seg.get("all", {}).get("avg") is not None:
             a = seg["all"]
@@ -732,9 +786,12 @@ def _attach_costs_ev(i, ins: dict, cfg: dict, cal, curve, cost_r: float, q, segs
         tail = f" — research: энэ төрөл/захиалга 0 шөнө барихад дунджаар {seg['all']['avg']:+.3f}R (n={seg['all']['n']})" \
             if seg and seg.get("all", {}).get("avg") is not None else ""
         i.action_hint = f"Своп ({i.swap_r:.2f}R) EV-г сөрөг болгож байна: шөнө барихгүй (NY 16:45-аас өмнө хаах){tail}"
+    _apply_cost_split(i, segs, prof)
     # Нотолгоо: EV эерэг БА 95%-ийн доод хязгаар нь ч эерэг (статистикийн хувьд тэгээс ялгаатай) бол л OK.
-    # Ингэснээр +0.0005R гэх мэт тэгтэй ялгаагүй дундаж EV шүүлтүүрийг давж лот авахгүй.
-    i.evidence = "OK" if (i.expected_r is not None and i.expected_r > 0 and i.ev_low is not None and i.ev_low > 0) else "LOW"
+    # Ингэснээр +0.0005R гэх мэт тэгтэй ялгаагүй дундаж EV шүүлтүүрийг давж лот авахгүй. Research-ээр тогтвортой муу
+    # «үнэтэй хагас»-ын санаа (cost_bucket = dear) муруйн EV эерэг байсан ч нотолгоо сул.
+    i.evidence = "OK" if (i.expected_r is not None and i.expected_r > 0 and i.ev_low is not None and i.ev_low > 0
+                          and i.cost_bucket != "dear") else "LOW"
     i.ev_grade = "D" if i.evidence == "LOW" else grade_from_ev(i.expected_r, i.ev_low, bool(getattr(i, "news_lock", False)))
 
 

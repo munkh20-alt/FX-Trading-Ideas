@@ -137,8 +137,10 @@ def recalc(report: dict, cfg: dict, settings: dict, cal: Optional[dict] = None, 
         base = base_2r(cal, d["kind"], curve) if cal else d.get("hist_win_rate")
         p0, p1 = prob(rr0, base, 2.0, curve), prob(rr1, base, 2.0, curve)
         # Санаа бүрийн бодит зардал (__main__._attach_costs_ev-тэй ижил): спред+гулсалт, шимтгэл, своп
+        # cost_r (орох зардал, research-тэй ижил: спред+гулсалт+MARKET нэмэлт+шимтгэл) байвал түүгээр
         slip = float(cfg.get("costs", {}).get("slippage_r", 0.01))
-        c_i = ((d["spread_r"] + slip) if d.get("spread_r") is not None else cost_avg) + (d.get("comm_r") or 0.0) \
+        c_i = d["cost_r"] + (d.get("swap_r") or 0.0) if d.get("cost_r") is not None else \
+            ((d["spread_r"] + slip) if d.get("spread_r") is not None else cost_avg) + (d.get("comm_r") or 0.0) \
             + (d.get("swap_r") or 0.0)
         if d.get("ev_method") == "segment":      # research-ийн сегментийн EV (0 шөнө барих) — TP өөрчлөлтөөр дахин тооцохгүй
             ev = lambda p, rr, _e=d.get("expected_r"): _e  # noqa: E731

@@ -55,6 +55,10 @@ class Idea:
     spread_r: Optional[float] = None         # спред нь SL зайн хэдэн хувь вэ (R-ээр)
     swap_r: Optional[float] = None           # хүлээгдэх своп зардал (R): шөнийн тоо × своп / SL зай
     comm_r: Optional[float] = None           # шимтгэл (R): нэрлэсэн дүнгийн харьцаа × үнэ / SL зай
+    cost_r: Optional[float] = None           # орох зардал (R): спред+гулсалт (+MARKET бол спредийн 25%)+шимтгэл, research-тэй ижил
+    cost_src: str = ""                       # "mt5" (одоогийн спред) | "ref" (хэрэгслийн ердийн спредийн лавлагаа)
+    cost_bucket: str = ""                    # "cheap" | "dear" — research-ээр зардлын хуваалт тогтвортой төрөлд л
+    cost_note: str = ""                      # зардлын тайлбар (карт, консол)
     hold_nights: Optional[float] = None      # своп тооцсон шөнийн тоо (түүхэн тестийн дундаж эсвэл тохиргоо)
     macro: Optional[dict] = None             # carry, momentum — зөвхөн мэдээлэл, оноонд ороогүй (судалгаагаар батлагдаагүй)
     prob_tp1: Optional[float] = None         # түүхэн муруйгаар TP1-д SL-ээс түрүүлж хүрэх магадлал
@@ -474,7 +478,8 @@ def select(ideas: List[Idea], cfg: dict, inst_by_symbol: dict, corr: Optional[di
         glim.setdefault("US", sel_cfg["max_us_indices"])
     min_grade_score = sel_cfg.get("min_score", 0)
     # Эрэмбэ: цэвэр хүлээгдэх утга (expected_r, зардлын дараа) эхэнд, оноо хоёрдугаарт. EV тооцоогүй бол оноогоор.
-    rank = lambda i: (i.expected_r if i.expected_r is not None else -1e9, i.score,  # noqa: E731
+    # Research-ээр «үнэтэй хагас нь тогтвортой муу» гэж батлагдсан төрлийн үнэтэй санаа (cost_bucket = dear) хамгийн сүүлд.
+    rank = lambda i: (i.cost_bucket != "dear", i.expected_r if i.expected_r is not None else -1e9, i.score,  # noqa: E731
                       i.raw_score if i.raw_score is not None else i.score)
     ccy_cap = sel_cfg.get("max_usd_net_risk_pct")
     risk_by_grade = cfg.get("risk", {}).get("risk_pct_by_grade", {})

@@ -682,6 +682,7 @@ function card(i, n) {
   const wf = i.ev_waterfall || {};
   const wfl = wf.gross_r != null ? `<div class="inval" title="Зардлын өмнөх EV − зардлууд = цэвэр EV (R)">EV задаргаа: ${sg2(wf.gross_r)} − спред/гулсалт ${Number(wf.spread_slip_r).toFixed(2)} − шимтгэл ${Number(wf.comm_r).toFixed(2)} − своп ${Number(wf.swap_r).toFixed(2)} = <b>${sg2(wf.net_r)}R</b>${i.ev_low != null ? ` · 95% доод ${sg2(i.ev_low)}R` : ""}</div>`
     : wf.segment ? `<div class="inval">EV: research сегмент «${esc(wf.segment)}» зардлын дараах дундаж <b>${sg2(wf.net_r)}R</b> (n=${wf.n}${wf.test_r != null ? `, шалгалтын хэсэг ${sg2(wf.test_r)}R` : ""})</div>` : "";
+  const cst = i.cost_note ? `<div class="inval${i.cost_bucket === "dear" ? " warnc" : ""}" title="Орох зардал = спред + гулсалт (MARKET бол + спредийн 25%) + шимтгэл, SL зайн хэмжээгээр (R). Хямд ба үнэтэй хагасын ялгаа research-ийн сургалт, баталгаажуулалт, шалгалт гурван хэсэгт тогтвортой төрөлд л EV-д нөлөөлнө.">💲 ${esc(i.cost_note)}</div>` : "";
   const hold = i.hold_plan ? `<div class="inval">⏱ ${esc(i.hold_plan)}</div>` : "";
   const hint = i.action_hint ? `<div class="inval">💡 ${esc(i.action_hint)}</div>` : "";
   const warns = i.warnings || [];
@@ -706,7 +707,7 @@ function card(i, n) {
       <div class="side">${ladder(i)}<button type="button" class="copy" onclick="openChart('${esc(i.symbol)}')">График</button><button type="button" class="copy" onclick="copyTrade(${n}, this)">Түвшин хуулах</button><button type="button" class="copy" data-private data-nostatic onclick="journalAdd(${n}, this)">Журналд нэмэх</button></div>
     </div>
     <div class="meta" id="off_${n}"></div>
-    ${probs}${wfl}${hold}${hint}
+    ${probs}${wfl}${cst}${hold}${hint}
     ${i.invalidation ? `<div class="inval">✕ ${esc(i.invalidation)}</div>` : ""}${valid}${macro}${nw}
     ${i.hist_win_rate != null ? `<div class="hist"><b>${Math.round(100 * i.hist_win_rate)}%</b> — түүхэн тестээр ижил төрлийн ${Number(i.hist_n).toLocaleString("en-US")} санаанаас TP1-д хүрсэн хувь (дундаж ${i.hist_avg_r >= 0 ? "+" : ""}${Number(i.hist_avg_r).toFixed(2)}R)</div>` : ""}
     <ul class="r">${i.reasons.slice(0, 3).map(r => `<li>${esc(r)}</li>`).join("")}${warns.slice(0, 2).map(w => `<li class="w">${esc(w)}</li>`).join("")}</ul>
@@ -949,11 +950,11 @@ function renderRisk() {
   const ex = exposure(ideas), mx = Math.max(1, ...ex.map(x => Math.abs(x[1])));
   $("#expo").innerHTML = ex.length ? ex.map(([k, v]) => `<div class="sbar" style="grid-template-columns:70px 1fr 70px"><b>${esc(k)}</b><span class="tr"><i style="${v >= 0 ? "left:50%" : "right:50%"};width:${50 * Math.abs(v) / mx}%;background:${css(v >= 0 ? "--buy" : "--sell")}"></i></span><span style="text-align:right">${v >= 0 ? "+" : "−"}${usd(Math.abs(v))}</span></div>`).join("") +
     `<div class="sub" style="margin-top:6px">Ногоон = худалдан авсан (long), улаан = зарсан (short) тал.</div>` : `<div class="empty">Арилжаалах санаа алга.</div>`;
-  $("#risktable").innerHTML = ideas.length ? `<tr><th>Хэрэгсэл</th><th></th><th class="num">Лот</th><th class="num">SL зай</th><th class="num">Эрсдэл</th><th class="num">Ашиг TP1</th><th class="num">R:R</th><th class="num">Спред/SL</th><th>Тэмдэглэл</th></tr>` +
+  $("#risktable").innerHTML = ideas.length ? `<tr><th>Хэрэгсэл</th><th></th><th class="num">Лот</th><th class="num">SL зай</th><th class="num">Эрсдэл</th><th class="num">Ашиг TP1</th><th class="num">R:R</th><th class="num" title="Орох зардал (спред + гулсалт + шимтгэл) SL зайн хувиар">Зардал/SL</th><th>Тэмдэглэл</th></tr>` +
     ideas.map(i => { const dist = Math.abs(i.entry - i.stop), vpp = i.value_per_point || 0, p1 = (i.lots || 0) * Math.abs(i.tp1 - i.entry) * vpp;
       return `<tr style="${i.lots ? "" : "opacity:.55"}"><td><b>${esc(i.symbol)}</b></td><td><span class="tag ${i.side}">${i.side}</span></td><td class="num">${i.lots ? Number(i.lots).toFixed(2) : "0"}</td><td class="num">${fx(dist, dp(i.entry))}</td>
         <td class="num neg">${i.lots ? "−" + usd(i.risk_usd) + ` (${Number(i.risk_pct).toFixed(2)}%)` : "—"}</td><td class="num pos">${i.lots && vpp ? "+" + usd(p1) : "—"}</td><td class="num">${i.rr}</td>
-        <td class="num ${i.spread_r > 0.15 ? "warnc" : ""}">${i.spread_r == null ? "—" : (100 * i.spread_r).toFixed(1) + "%"}</td><td class="meta">${i.news_lock ? "мэдээний түгжээ" : !i.lots ? "лот 0" : i.evidence === "LOW" ? "нотолгоо сул" : ""}</td></tr>`; }).join("") : `<tr><td class="empty">Санаа алга.</td></tr>`;
+        <td class="num ${i.spread_r > 0.15 || i.cost_bucket === "dear" ? "warnc" : ""}">${i.cost_r != null ? (100 * i.cost_r).toFixed(1) + "%" : i.spread_r == null ? "—" : (100 * i.spread_r).toFixed(1) + "%"}</td><td class="meta">${i.news_lock ? "мэдээний түгжээ" : i.cost_bucket === "dear" ? "зардал өндөр" + (i.lots ? "" : " · лот 0") : !i.lots ? "лот 0" : i.evidence === "LOW" ? "нотолгоо сул" : ""}</td></tr>`; }).join("") : `<tr><td class="empty">Санаа алга.</td></tr>`;
 }
 
 // ---------------------------------------------------------------- Баруун багана

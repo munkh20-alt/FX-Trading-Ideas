@@ -434,14 +434,42 @@ PREREG = ("эдийн засгийн сюрприз нийцсэн (>0.5)", "э�
 
 
 SEG_RULES = ("t2", "t2_n0", "be3", "be3_n0")
+COST_SPLIT_MIN_N = 30      # зардлын хуваалт: хэсэг бүрийн хагас бүрт шаардлагатай хамгийн бага санаа
+COST_SPLIT_Z = 1.96        # хямд − үнэтэй хагасын зөрүүний z (бүх хугацаа)
+
+
+def cost_split(y: pd.Series, e: pd.Series, m: pd.Series, parts: dict, weeks: pd.Series):
+    """Урьдчилан тогтоосон шалгалт — «хямд санаа илүү үр дүнтэй юу?» Сегментийн санааг ОРОХ зардлаар
+    (спред+гулсалт+шимтгэл, R; своп оруулахгүй — барих хугацаа үр дүнгээс хамаардаг тул ирээдүйг харах болно)
+    сургалтын хэсгийн медианаар хямд/үнэтэй хагаст хуваана. Хямд хагас нь сургалт, баталгаажуулалт, шалгалт
+    ГУРАВУУЛАНД илүү (хагас бүрт n ≥ COST_SPLIT_MIN_N) БА бүх хугацааны зөрүү z ≥ COST_SPLIT_Z бол robust — зөвхөн тэр
+    үед live EV-д хэрэглэнэ. Зардал ба зардлын өмнөх үр дүн хоёулаа SL зайд хуваагддаг (R) тул хамт өсөж болно —
+    «хямд = илүү» гэж таамаглахгүй, хэмжинэ (форекс LIMIT-д ялгаа гараагүй)."""
+    m = m & e.notna() & y.notna()
+    tr = m & parts["train"]
+    if tr.sum() < 2 * COST_SPLIT_MIN_N:
+        return None
+    thr = float(e[tr].median())
+    out = {"thr": round(thr, 4)}
+    for name, b in (("cheap", m & (e <= thr)), ("dear", m & (e > thr))):
+        out[name] = {p: _stat(y[b & pm], weeks) for p, pm in parts.items()} | {"all": _stat(y[b], weeks)}
+    c, d = out["cheap"]["all"], out["dear"]["all"]
+    se = ((c["se"] or 0.0) ** 2 + (d["se"] or 0.0) ** 2) ** 0.5
+    z = (c["avg"] - d["avg"]) / se if c["avg"] is not None and d["avg"] is not None and se > 0 else 0.0
+    steady = all(out["cheap"][p]["n"] >= COST_SPLIT_MIN_N and out["dear"][p]["n"] >= COST_SPLIT_MIN_N
+                 and out["cheap"][p]["avg"] > out["dear"][p]["avg"] for p in parts)
+    out["z"], out["robust"] = round(float(z), 2), bool(steady and z >= COST_SPLIT_Z)
+    return out
 
 
 def segment_table(df: pd.DataFrame, parts: dict, weeks: pd.Series) -> dict:
-    """{"<төрөл>|<захиалга>|<дүрэм>": {train, valid, test, all}} — зардлын дараах R (df-д зардал аль хэдийн хасагдсан),
-    шилдэг санаагаар (амьд ботын сонголттой ижил). Live EV (барих хугацааны хязгаартай профайл)-д ашиглана."""
+    """{"<төрөл>|<захиалга>|<дүрэм>": {train, valid, test, all, cost_split}} — зардлын дараах R (df-д зардал аль хэдийн
+    хасагдсан), шилдэг санаагаар (амьд ботын сонголттой ижил). Live EV (барих хугацааны хязгаартай профайл)-д ашиглана.
+    cost_split: орох зардлаар хямд/үнэтэй хагасын шалгалт (cost_split()-ийг үз)."""
     if "order" not in df:
         return {}
     b = df.best.astype(bool) if "best" in df else pd.Series(True, index=df.index)
+    e = df["spread_r"] + df["comm_r"].fillna(0.0) if {"spread_r", "comm_r"} <= set(df.columns) else None
     out = {}
     for k in sorted(df.kind.unique()):
         for o in ("LIMIT", "MARKET"):
@@ -450,7 +478,11 @@ def segment_table(df: pd.DataFrame, parts: dict, weeks: pd.Series) -> dict:
                 if r not in df:
                     continue
                 y = df[r] - (df["c_" + r].fillna(COST_R) if "c_" + r in df and r.endswith("_n0") else 0.0)
-                out[f"{k}|{o}|{r}"] = {p: _stat(y[m & pm], weeks) for p, pm in parts.items()} | {"all": _stat(y[m], weeks)}
+                seg = {p: _stat(y[m & pm], weeks) for p, pm in parts.items()} | {"all": _stat(y[m], weeks)}
+                cs = cost_split(y, e, m, parts, weeks) if e is not None else None
+                if cs:
+                    seg["cost_split"] = cs
+                out[f"{k}|{o}|{r}"] = seg
     return out
 
 
@@ -884,6 +916,14 @@ def print_report(rep: dict) -> None:
         print("\nТөрөл бүрийн калибрласан логистик загвар (шалгалтын хэсгийн Brier Skill Score):")
         for k, v in km.items():
             print(f"  {k:<7} " + (v.get("error") or f"BSS {v['bss']:+.4f} (n={v['n_test']}) · {', '.join(v['features'])}"))
+    cs = [(k[:-6], v["cost_split"]) for k, v in (rep.get("segments") or {}).items()
+          if k.endswith("|t2_n0") and v.get("cost_split")]
+    if cs:
+        print("\nЗардлын хуваалт (0 шөнө; орох зардлын сургалтын медианаар хямд ба үнэтэй хагас, зардлын дараах дундаж R):")
+        for k, v in cs:
+            c, d = v["cheap"]["all"], v["dear"]["all"]
+            print(f"  {k:<14} босго {v['thr']:.3f}R   хямд {f(c)} (n={c['n']})   үнэтэй {f(d)} (n={d['n']})   z={v['z']:+.2f}   "
+                  + ("✓ гурван хэсэгт тогтвортой — live EV-д хэрэглэнэ" if v["robust"] else "· батлагдаагүй"))
     if rep.get("preregistered"):
         print("\nУрьдчилан бүртгэсэн таамаглалууд (зардлын дараах дундаж R; сургалт / баталгаажуулалт / шалгалт):")
         for p in rep["preregistered"]:
