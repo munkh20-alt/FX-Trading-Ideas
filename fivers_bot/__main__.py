@@ -372,7 +372,11 @@ def run_ideas(args, cfg):
                                else "Yahoo Finance" if used == {"yahoo"} else "MT5 + Yahoo")
     on_yahoo = [i["symbol"] for i in insts if dm.LAST_SOURCE.get(i["ticker"]) == "yahoo"]
     if not args.synthetic and on_yahoo and os.environ.get("FXBOT_PUBLIC") == "1":
-        inst_notes.append("Үнэ Yahoo Finance-ээс — таны брокерын үнээс бага зэрэг зөрнө; орох/SL/TP-г брокерынхоо үнээр тохируулна уу.")
+        if len(on_yahoo) < len(insts):     # компьютерийн нийтлэл: ихэнх нь MT5, цөөн нь нөөц Yahoo
+            inst_notes.append(f"{len(on_yahoo)} хэрэгслийн үнэ Yahoo Finance-ээс ({', '.join(on_yahoo[:8])}"
+                              f"{' …' if len(on_yahoo) > 8 else ''}) — брокерын үнээс зөрж болно; бусад нь 5ers-ийн MT5-ийн үнэ.")
+        else:
+            inst_notes.append("Үнэ Yahoo Finance-ээс — таны брокерын үнээс бага зэрэг зөрнө; орох/SL/TP-г брокерынхоо үнээр тохируулна уу.")
     elif not args.synthetic and on_yahoo:
         inst_notes.append(f"{len(on_yahoo)} хэрэгслийн үнэ Yahoo Finance-ээс ирсэн (MT5 холбогдоогүй эсвэл символ олдоогүй) — брокерын үнээс зөрж болно. "
                           "MT5 терминалаа нээж нэвтэрсэн байвал брокерын үнийг ашиглана.")

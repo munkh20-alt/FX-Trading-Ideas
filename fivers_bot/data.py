@@ -2,6 +2,7 @@
 import atexit
 import json
 import os
+import subprocess
 import threading
 import time
 import zlib
@@ -260,8 +261,23 @@ def mt5_stats(reset: bool = False) -> dict:
     return out
 
 
+def _terminal_running() -> bool:
+    """Windows-д terminal64.exe процесс ажиллаж байгаа эсэх (tasklist). Шалгаж чадахгүй бол True — хуучин зан төлөв."""
+    if os.name != "nt":
+        return True
+    try:
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq terminal64.exe", "/NH", "/FO", "CSV"],
+                             capture_output=True, text=True, timeout=15,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return "terminal64.exe" in (out or "").lower()
+
+
 def _mt5_connect():
-    """MT5 модулийг буцаана; холбогдож чадахгүй бол None (нэг удаа оролдоод дахин оролдохгүй)."""
+    """MT5 модулийг буцаана; холбогдож чадахгүй бол None (нэг удаа оролдоод дахин оролдохгүй).
+    FXBOT_MT5_ATTACH_ONLY=1 (компьютерээс нийтлэх, tools/publish_local.py) үед хэрэглэгчийн нээсэн терминалд л
+    холбогдоно — mt5.initialize() хаалттай терминалыг өөрөө асаадаг тул тэр үед оролдохгүй."""
     if _MT5["dead"] and time.time() - _MT5["dead"] < 60:
         return None
     mt5 = _MT5["mod"]
@@ -270,6 +286,8 @@ def _mt5_connect():
         if mt5 is None:
             import MetaTrader5 as mt5
         alive = mt5.terminal_info() is not None          # терминал завгүй үед энэ дуудлага ч удаан хариулж болно
+        if not alive and os.environ.get("FXBOT_MT5_ATTACH_ONLY") == "1" and not _terminal_running():
+            raise RuntimeError("MT5 терминал нээгээгүй байна (шинээр асаахгүй)")
         if not alive and not mt5.initialize(timeout=MT5_INIT_TIMEOUT_MS):
             raise RuntimeError(str(mt5.last_error()))
         if _MT5["mod"] is None:

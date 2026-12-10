@@ -118,8 +118,16 @@ def export(out: str) -> dict:
                 save("report.json", body)
         section("reports", reports)
         now = datetime.now(timezone.utc)
+        src = None                         # сүүлийн тайлангийн үнийн эх сурвалж (MT5 / Yahoo) — самбарын тайлбарт
+        if names:
+            try:
+                with open(os.path.join(web.REPORTS, names[0]), encoding="utf-8") as fh:
+                    src = (json.load(fh).get("summary") or {}).get("price_source")
+            except (OSError, ValueError):
+                src = None
         save("mode.json", json.dumps({"public": True, "static": True, "cooldown_min": 0, "auto_min": AUTO_MIN,
-                                      "next_run_at": None, "exported_at": now.isoformat()}).encode())
+                                      "next_run_at": None, "exported_at": now.isoformat(),
+                                      "price_source": src}).encode())
         save("status.json", json.dumps({"running": False, "kind": None, "log": "", "code": None}).encode())
         for ep in ("live", "performance", "views", "sources", "directory", "cbank", "macro"):
             code, body = get("/api/" + ep)
