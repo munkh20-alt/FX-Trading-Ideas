@@ -13,17 +13,6 @@
   },
   "views": [
     {
-      "source": "UBS",
-      "published": "2026-11-02",
-      "instrument": "EURUSD",
-      "target": 1.16,
-      "horizon": "2026-12-31",
-      "url": "https://www.exchangerates.org.uk/news/47655/2026-11-02-euro-to-us-dollar-forecast-ubs-retains-1-16-target-for-end-2026.html",
-      "note": "End-2026 1.16 зорилтоо хадгалсан; уналт суурь үзүүлэлтээс хэтэрсэн гэж үзэж сэргэлт хүлээж байна. Мэдээний сайтын (exchangerates.org.uk) нийтлэлээс; банкны анхны тайлангаар шалгаагүй.",
-      "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-04)"
-    },
-    {
       "source": "ABN AMRO",
       "published": "2026-10-07",
       "instrument": "EURUSD",
@@ -31,39 +20,6 @@
       "horizon": "2026-12-31",
       "url": "https://www.exchangerates.org.uk/news/47385/2026-10-07-euro-to-us-dollar-forecast-abn-amro-holds-end-2026-target-at-1-15.html",
       "note": "End-2026 1.15 зорилтоо хадгалсан. Мэдээний сайтын (exchangerates.org.uk) нийтлэлээс; банкны анхны тайлангаар шалгаагүй.",
-      "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-04)"
-    },
-    {
-      "source": "Nordea",
-      "published": "2026-10-17",
-      "instrument": "EURUSD",
-      "target": 1.1,
-      "horizon": "2026-12-31",
-      "url": "https://www.exchangerates.org.uk/news/47493/2026-10-17-euro-to-dollar-near-term-forecast-nordea-slashes-end-2026-target-to-1-10.html",
-      "note": "End-2026 зорилтоо 1.14-өөс 1.10 болгож бууруулсан; 2027 H1-д 1.08 туршина гэж хүлээж байна. Мэдээний сайтын (exchangerates.org.uk) нийтлэлээс; банкны анхны тайлангаар шалгаагүй.",
-      "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-04)"
-    },
-    {
-      "source": "Bank of America",
-      "published": "2026-10-13",
-      "instrument": "GBPUSD",
-      "target": 1.37,
-      "horizon": "2026-12-31",
-      "url": "https://www.exchangerates.org.uk/news/47442/2026-10-13-bofa-pound-to-dollar-forecast-prediction-1-37-by-end-2026-1-45-in-2027.html",
-      "note": "End-2026 1.37, end-2027 1.45. Мэдээний сайтын (exchangerates.org.uk) нийтлэлээс; банкны анхны тайлангаар шалгаагүй.",
-      "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-04)"
-    },
-    {
-      "source": "UBS",
-      "published": "2026-11-02",
-      "instrument": "GBPUSD",
-      "target": 1.38,
-      "horizon": "2026-12-31",
-      "url": "https://www.exchangerates.org.uk/news/47656/2026-11-02-british-pound-forecast-short-positions-could-support-pound-recovery-ubs.html",
-      "note": "2026 оны 12-р сард 1.38; Их Британийн өгөгдөл сайжирсан, фунтын эсрэг богино позиц их байгаа нь сэргэлтийг дэмжинэ. Мэдээний сайтын (exchangerates.org.uk) нийтлэлээс; банкны анхны тайлангаар шалгаагүй.",
       "verified": false,
       "added_by": "Claude (WebSearch, 2026-11-04)"
     },
@@ -79,6 +35,58 @@
       "added_by": "Claude (WebSearch, 2026-11-04)"
     },
     {
+      "source": "Société Générale",
+      "published": "2026-10-13",
+      "instrument": "EURGBP",
+      "target": 0.84,
+      "horizon": "2026-12-31",
+      "url": "https://www.exchangerates.org.uk/news/47443/2026-10-13-euro-to-pound-forecast-next-6-12-months-0-84-this-year-0-87-in-2027.html",
+      "note": "2026 эцэс: 0.84, 2027 Q3: 0.87. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Bank of America",
+      "published": "2026-10-13",
+      "instrument": "GBPUSD",
+      "target": 1.37,
+      "horizon": "2026-12-31",
+      "url": "https://www.exchangerates.org.uk/news/47442/2026-10-13-bofa-pound-to-dollar-forecast-prediction-1-37-by-end-2026-1-45-in-2027.html",
+      "note": "End-2026 1.37, end-2027 1.45. Мэдээний сайтын (exchangerates.org.uk) нийтлэлээс; банкны анхны тайлангаар шалгаагүй.",
+      "verified": false,
+      "added_by": "Claude (WebSearch, 2026-11-04)"
+    },
+    {
+      "source": "ING",
+      "published": "2026-10-15",
+      "instrument": "EURJPY",
+      "target": 179.0,
+      "horizon": "Q4 2026",
+      "url": "https://think.ing.com/forecasts/",
+      "note": "ING прогнозын хүснэгт (10-15-нд шинэчлэгдсэн): 4Q26 EUR/JPY 179. Хуудас байнга шинэчлэгддэг тул холбоос дээрх тоо өөрчлөгдсөн байж болно. вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Nordea",
+      "published": "2026-10-17",
+      "instrument": "EURUSD",
+      "target": 1.1,
+      "horizon": "2026-12-31",
+      "url": "https://www.exchangerates.org.uk/news/47493/2026-10-17-euro-to-dollar-near-term-forecast-nordea-slashes-end-2026-target-to-1-10.html",
+      "note": "End-2026 зорилтоо 1.14-өөс 1.10 болгож бууруулсан; 2027 H1-д 1.08 туршина гэж хүлээж байна. Мэдээний сайтын (exchangerates.org.uk) нийтлэлээс; банкны анхны тайлангаар шалгаагүй.",
+      "verified": false,
+      "added_by": "Claude (WebSearch, 2026-11-04)"
+    },
+    {
+      "source": "Westpac",
+      "published": "2026-10-20",
+      "instrument": "AUDUSD",
+      "target": 0.72,
+      "horizon": "2026-12-31",
+      "url": "https://www.exchangerates.org.uk/news/47524/2026-10-20-australian-dollar-forecast-targeting-0-72-by-december-2026-westpac.html",
+      "note": "2026-12: 0.72, 2027-12: 0.73. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
       "source": "Goldman Sachs",
       "published": "2026-10-22",
       "instrument": "SP500",
@@ -90,28 +98,14 @@
       "added_by": "Claude (WebSearch, 2026-11-04)"
     },
     {
-      "kind": "analyst",
-      "source": "FXStreet Poll",
-      "published": "2026-10-30",
-      "instrument": "USDCAD",
-      "bias": "bullish",
-      "horizon": "1M",
-      "url": "https://www.fxstreet.com/rates-charts/usdcad/forecast",
-      "note": "1W bearish, 1M bullish, 1Q sideways. FXStreet Forecast Poll: 1 сарын хандлагыг авсан. Вэб хайлтын хураангуйгаас; хуудсыг өөрөө нээж шалгаагүй.",
-      "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-04)"
-    },
-    {
-      "kind": "analyst",
-      "source": "FXStreet Poll",
-      "published": "2026-10-30",
-      "instrument": "XAUUSD",
-      "bias": "bullish",
-      "horizon": "1M",
-      "url": "https://www.fxstreet.com/rates-charts/xauusd/forecast",
-      "note": "Ихэнх оролцогч 1M ба 1Q-д bullish; 1W утга зөрчилтэй. FXStreet Forecast Poll: 1 сарын хандлагыг авсан. Вэб хайлтын хураангуйгаас; хуудсыг өөрөө нээж шалгаагүй.",
-      "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-04)"
+      "source": "Westpac",
+      "published": "2026-10-26",
+      "instrument": "NZDUSD",
+      "target": 0.56,
+      "horizon": "2026-12-31",
+      "url": "https://www.exchangerates.org.uk/news/47584/2026-10-26-nzd-usd-forecast-westpac-retains-0-64-2027-outlook-as-rbnz-call-changes.html",
+      "note": "2026-12: 0.56 (10-13-ны 0.59-өөс бууруулсан), 2027-12: 0.64. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
     },
     {
       "kind": "analyst",
@@ -138,89 +132,6 @@
       "added_by": "Claude (WebSearch, 2026-11-04)"
     },
     {
-      "source": "FXStreet/Scotiabank",
-      "published": "2026-11-03",
-      "instrument": "EURUSD",
-      "bias": "neutral",
-      "horizon": "1W",
-      "url": "https://fxstreet.com/news/euro-rebound-toward-11275-in-focus-against-us-dollar-scotiabank-202611031920",
-      "note": "Scotiabank: Neutral; 1.11 орчим дэмжлэг, ойрын долоо хоногт 1.1275 руу сэргэх боломж. Вэб хайлтын хураангуйгаас; хуудсыг шалгаагүй.",
-      "verified": false,
-      "kind": "analyst"
-    },
-    {
-      "source": "FXStreet",
-      "published": "2026-10-30",
-      "instrument": "XAUUSD",
-      "bias": "bearish",
-      "horizon": "1W",
-      "url": "https://www.fxstreet.com/analysis/gold-weekly-forecast-bears-dominate-even-as-us-yields-push-lower-ahead-of-midterm-election-202610301445",
-      "note": "Gold Weekly Forecast: bears dominate; 3900-аас доош шинэ доод цэг, 3800/3720 руу. FXStreet Poll (1M bullish)-тэй зөрчилддөг. Вэб хайлтын хураангуйгаас; хуудсыг шалгаагүй.",
-      "verified": false,
-      "kind": "analyst"
-    },
-    {
-      "source": "FXStreet",
-      "published": "2026-11-04",
-      "instrument": "GBPUSD",
-      "bias": "bullish",
-      "horizon": "1W",
-      "url": "https://www.fxstreet.com/analysis/democrats-win-sweeps-the-markets-202611041011",
-      "note": "GBP/USD өсөх трендийн шугам идэвхтэй; R1 1.3510, S1 1.3300. Вэб хайлтын хураангуйгаас; хуудсыг шалгаагүй.",
-      "verified": false,
-      "kind": "analyst"
-    },
-    {
-      "source": "OCBC",
-      "published": "2026-11-02",
-      "instrument": "XAUUSD",
-      "target": 4250.0,
-      "horizon": "2026-12-31",
-      "url": "https://www.fxstreet.com/news/gold-recovery-toward-2027-despite-near-term-pressure-ocbc-202611020701",
-      "note": "End-2026 алтны прогнозоо $4,250 болгож бууруулсан; 2027-д сэргэнэ гэж үзэж байна. FXStreet-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "JPMorgan",
-      "published": "2026-11-03",
-      "instrument": "USDCAD",
-      "target": 1.41,
-      "horizon": "2026-12-31",
-      "url": "https://www.exchangerates.org.uk/news/47658/2026-11-03-canadian-dollar-forecast-usd-cad-tipped-at-1-41-by-end-2026-early-2027.html",
-      "note": "2026 оны 12-р сард 1.41 (2027 эхэнд мөн 1.41 орчим). exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "Westpac",
-      "published": "2026-10-20",
-      "instrument": "AUDUSD",
-      "target": 0.72,
-      "horizon": "2026-12-31",
-      "url": "https://www.exchangerates.org.uk/news/47524/2026-10-20-australian-dollar-forecast-targeting-0-72-by-december-2026-westpac.html",
-      "note": "2026-12: 0.72, 2027-12: 0.73. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "Westpac",
-      "published": "2026-10-26",
-      "instrument": "NZDUSD",
-      "target": 0.56,
-      "horizon": "2026-12-31",
-      "url": "https://www.exchangerates.org.uk/news/47584/2026-10-26-nzd-usd-forecast-westpac-retains-0-64-2027-outlook-as-rbnz-call-changes.html",
-      "note": "2026-12: 0.56 (10-13-ны 0.59-өөс бууруулсан), 2027-12: 0.64. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "Crédit Agricole",
-      "published": "2026-11-02",
-      "instrument": "USDCHF",
-      "target": 0.84,
-      "horizon": "2026-12-31",
-      "url": "https://www.exchangerates.org.uk/news/47644/2026-11-02-usd-chf-forecast-the-franc-s-rally-has-an-interest-rate-problem.html",
-      "note": "2026-12: 0.84, 2027-12: 0.80. Хураангуйд 'Даваа гарагийн ханш' гэсэн тул 11-02 (Даваа)-ны нийтлэлтэй тааруулсан. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
       "source": "JPMorgan",
       "published": "2026-10-28",
       "instrument": "USDCHF",
@@ -229,135 +140,6 @@
       "url": "https://www.exchangerates.org.uk/news/47599/2026-10-28-swiss-franc-forecast-why-zero-swiss-rates-do-not-settle-chf-s-direction.html",
       "note": "2026-12: 0.82, 2027 дунд: 0.85. Хураангуйд 'Лхагва гарагийн ханш' гэсэн тул 10-28 (Лхагва)-ны нийтлэлтэй тааруулсан. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
       "verified": false
-    },
-    {
-      "source": "Goldman Sachs",
-      "published": "2026-11-03",
-      "instrument": "EURGBP",
-      "target": 0.83,
-      "horizon": "3M",
-      "url": "https://www.exchangerates.org.uk/news/47659/2026-11-03-euro-to-pound-forecast-goldman-cuts-three-month-eur-gbp-view-to-0-83.html",
-      "note": "3 сарын прогнозоо 0.86-аас 0.83 болгож бууруулсан (фунтын талд). exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "Société Générale",
-      "published": "2026-10-13",
-      "instrument": "EURGBP",
-      "target": 0.84,
-      "horizon": "2026-12-31",
-      "url": "https://www.exchangerates.org.uk/news/47443/2026-10-13-euro-to-pound-forecast-next-6-12-months-0-84-this-year-0-87-in-2027.html",
-      "note": "2026 эцэс: 0.84, 2027 Q3: 0.87. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "MUFG",
-      "published": "2026-11-02",
-      "instrument": "EURJPY",
-      "target": 173.6,
-      "horizon": "Q4 2026",
-      "url": "https://www.mufgresearch.com/fx/monthly-foreign-exchange-outlook-november-2026",
-      "note": "MUFG сарын FX тойм (11-р сар): одоо 175.81 → 173.60, 2027 Q3: 175.80; иенийн аажим чангаралт. Банкны өөрийн сайт; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "MUFG",
-      "published": "2026-11-02",
-      "instrument": "GBPJPY",
-      "target": 203.0,
-      "horizon": "Q4 2026",
-      "url": "https://www.mufgresearch.com/fx/monthly-foreign-exchange-outlook-november-2026",
-      "note": "MUFG сарын FX тойм (11-р сар): одоо 211.01 → 203.00, дараа нь 205.20, 203.70, 202.10. Банкны өөрийн сайт; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "ING",
-      "published": "2026-10-15",
-      "instrument": "EURJPY",
-      "target": 179.0,
-      "horizon": "Q4 2026",
-      "url": "https://think.ing.com/forecasts/",
-      "note": "ING прогнозын хүснэгт (10-15-нд шинэчлэгдсэн): 4Q26 EUR/JPY 179. Хуудас байнга шинэчлэгддэг тул холбоос дээрх тоо өөрчлөгдсөн байж болно. вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "Rabobank",
-      "published": "2026-11-06",
-      "instrument": "EURUSD",
-      "target": 1.1,
-      "horizon": "3M",
-      "url": "https://www.exchangerates.org.uk/news/47695/2026-11-06-euro-to-us-dollar-forecast-1-10-target-as-election-gains-fade-rabobank.html",
-      "note": "3M 1.10, 6M 1.11, 12M 1.12. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "Rabobank",
-      "published": "2026-11-06",
-      "instrument": "GBPUSD",
-      "target": 1.31,
-      "horizon": "3M",
-      "url": "https://www.exchangerates.org.uk/news/47696/2026-11-06-rabobank-pound-to-dollar-forecast-1-30-as-rate-support-fades.html",
-      "note": "3M ба 6M 1.31, 12M 1.30. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "Standard Chartered",
-      "published": "2026-11-03",
-      "instrument": "XAUUSD",
-      "target": 4350.0,
-      "horizon": "3M",
-      "url": "https://www.exchangerates.org.uk/news/47662/2026-11-03-gold-price-forecast-standard-chartered-cuts-targets-but-maintains-4-700-recovery.html",
-      "note": "3M зорилтоо 4,350, 12M-ийг 4,700 болгож бууруулсан; Overweight хэвээр. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "Goldman Sachs",
-      "published": "2026-11-06",
-      "instrument": "XAUUSD",
-      "target": 4150.0,
-      "horizon": "2026-12-31",
-      "url": "https://kitco.com/news/off-the-wire/2026-11-06/gold-drops-stays-track-best-week-over-two-months",
-      "note": "End-2026 алтны прогнозоо 4,650-аас 4,150 болгож бууруулсан (Пүрэв, 11-05); Fed илүү хатуу. Kitco-гийн 11-06-ны нийтлэлтэй тааруулсан; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "ING",
-      "published": "2026-11-05",
-      "instrument": "AUDUSD",
-      "target": 0.71,
-      "horizon": "2026-12-31",
-      "url": "https://www.exchangerates.org.uk/news/47684/2026-11-05-aud-usd-forecast-0-71-end-2026-target-ing.html",
-      "note": "End-2026 0.71 хэвээр; хүүгийн өгөөж дэмжинэ. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "FXStreet Poll",
-      "published": "2026-11-06",
-      "instrument": "EURUSD",
-      "bias": "bullish",
-      "horizon": "1M",
-      "url": "https://www.fxstreet.com/rates-charts/forecast",
-      "note": "11-06 15:00 GMT: 1W bearish (33/67), 1M bullish (75/25), 1Q bullish. вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false,
-      "kind": "analyst"
-    },
-    {
-      "source": "Nomura",
-      "published": "2026-11-10",
-      "instrument": "JPN225",
-      "target": 62000.0,
-      "horizon": "2026-12-31",
-      "url": "https://www.nomura.co.jp/wealthstyle/article/0938/",
-      "note": "Үндсэн сценари: 2026 эцэс 62,000 (70,000-аас бууруулсан), 2027-06 65,000, 2027 эцэс 66,000, 2028 эцэс 72,000. Дээд 72,000 / доод сценари бий. Claude 2026-11-12-нд Nomura-гийн хуудаснаас шууд уншсан (datePublished)."
-    },
-    {
-      "source": "Nomura",
-      "published": "2026-11-09",
-      "instrument": "SP500",
-      "target": 7600.0,
-      "horizon": "2026-12-31",
-      "url": "https://www.nomura.co.jp/wealthstyle/article/0936/",
-      "note": "Үндсэн сценари: S&P 500 2026 эцэс 7,600 (8,000-аас бууруулсан), 2027-06 8,000, 2027 эцэс 8,300, 2028 эцэс 8,800; дээд 8,300 / доод 6,700. ES фючерс S&P 500-аас бага зэрэг зөрнө. Claude 2026-11-12-нд Nomura-гийн хуудаснаас шууд уншсан (datePublished)."
     },
     {
       "source": "MUFG",
@@ -371,6 +153,18 @@
       "added_by": "Claude (WebSearch, 2026-11-15)"
     },
     {
+      "kind": "analyst",
+      "source": "FXStreet Poll",
+      "published": "2026-10-30",
+      "instrument": "USDCAD",
+      "bias": "bullish",
+      "horizon": "1M",
+      "url": "https://www.fxstreet.com/rates-charts/usdcad/forecast",
+      "note": "1W bearish, 1M bullish, 1Q sideways. FXStreet Forecast Poll: 1 сарын хандлагыг авсан. Вэб хайлтын хураангуйгаас; хуудсыг өөрөө нээж шалгаагүй.",
+      "verified": false,
+      "added_by": "Claude (WebSearch, 2026-11-04)"
+    },
+    {
       "source": "MUFG",
       "published": "2026-10-30",
       "instrument": "USDJPY",
@@ -382,15 +176,89 @@
       "added_by": "Claude (WebSearch, 2026-11-15)"
     },
     {
-      "source": "Scotiabank",
-      "published": "2026-11-05",
-      "instrument": "USDCAD",
-      "target": 1.39,
-      "horizon": "2026-12-31",
-      "url": "https://www.scotiabank.com/content/dam/scotiabank/sub-brands/scotiabank-economics/english/documents/foreign-exchange-outlook/fxoutlookNovember2026.pdf",
-      "note": "FX Outlook (11-р сарын 5): Q4 2026 зорилт 1.39, Q4 2027 1.34 — USDCAD-д bearish. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
+      "source": "FXStreet",
+      "published": "2026-10-30",
+      "instrument": "XAUUSD",
+      "bias": "bearish",
+      "horizon": "1W",
+      "url": "https://www.fxstreet.com/analysis/gold-weekly-forecast-bears-dominate-even-as-us-yields-push-lower-ahead-of-midterm-election-202610301445",
+      "note": "Gold Weekly Forecast: bears dominate; 3900-аас доош шинэ доод цэг, 3800/3720 руу. FXStreet Poll (1M bullish)-тэй зөрчилддөг. Вэб хайлтын хураангуйгаас; хуудсыг шалгаагүй.",
       "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-15)"
+      "kind": "analyst"
+    },
+    {
+      "kind": "analyst",
+      "source": "FXStreet Poll",
+      "published": "2026-10-30",
+      "instrument": "XAUUSD",
+      "bias": "bullish",
+      "horizon": "1M",
+      "url": "https://www.fxstreet.com/rates-charts/xauusd/forecast",
+      "note": "Ихэнх оролцогч 1M ба 1Q-д bullish; 1W утга зөрчилтэй. FXStreet Forecast Poll: 1 сарын хандлагыг авсан. Вэб хайлтын хураангуйгаас; хуудсыг өөрөө нээж шалгаагүй.",
+      "verified": false,
+      "added_by": "Claude (WebSearch, 2026-11-04)"
+    },
+    {
+      "source": "MUFG",
+      "published": "2026-11-02",
+      "instrument": "EURJPY",
+      "target": 173.6,
+      "horizon": "Q4 2026",
+      "url": "https://www.mufgresearch.com/fx/monthly-foreign-exchange-outlook-november-2026",
+      "note": "MUFG сарын FX тойм (11-р сар): одоо 175.81 → 173.60, 2027 Q3: 175.80; иенийн аажим чангаралт. Банкны өөрийн сайт; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "UBS",
+      "published": "2026-11-02",
+      "instrument": "EURUSD",
+      "target": 1.16,
+      "horizon": "2026-12-31",
+      "url": "https://www.exchangerates.org.uk/news/47655/2026-11-02-euro-to-us-dollar-forecast-ubs-retains-1-16-target-for-end-2026.html",
+      "note": "End-2026 1.16 зорилтоо хадгалсан; уналт суурь үзүүлэлтээс хэтэрсэн гэж үзэж сэргэлт хүлээж байна. Мэдээний сайтын (exchangerates.org.uk) нийтлэлээс; банкны анхны тайлангаар шалгаагүй.",
+      "verified": false,
+      "added_by": "Claude (WebSearch, 2026-11-04)"
+    },
+    {
+      "source": "MUFG",
+      "published": "2026-11-02",
+      "instrument": "GBPJPY",
+      "target": 203.0,
+      "horizon": "Q4 2026",
+      "url": "https://www.mufgresearch.com/fx/monthly-foreign-exchange-outlook-november-2026",
+      "note": "MUFG сарын FX тойм (11-р сар): одоо 211.01 → 203.00, дараа нь 205.20, 203.70, 202.10. Банкны өөрийн сайт; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "UBS",
+      "published": "2026-11-02",
+      "instrument": "GBPUSD",
+      "target": 1.38,
+      "horizon": "2026-12-31",
+      "url": "https://www.exchangerates.org.uk/news/47656/2026-11-02-british-pound-forecast-short-positions-could-support-pound-recovery-ubs.html",
+      "note": "2026 оны 12-р сард 1.38; Их Британийн өгөгдөл сайжирсан, фунтын эсрэг богино позиц их байгаа нь сэргэлтийг дэмжинэ. Мэдээний сайтын (exchangerates.org.uk) нийтлэлээс; банкны анхны тайлангаар шалгаагүй.",
+      "verified": false,
+      "added_by": "Claude (WebSearch, 2026-11-04)"
+    },
+    {
+      "source": "Crédit Agricole",
+      "published": "2026-11-02",
+      "instrument": "USDCHF",
+      "target": 0.84,
+      "horizon": "2026-12-31",
+      "url": "https://www.exchangerates.org.uk/news/47644/2026-11-02-usd-chf-forecast-the-franc-s-rally-has-an-interest-rate-problem.html",
+      "note": "2026-12: 0.84, 2027-12: 0.80. Хураангуйд 'Даваа гарагийн ханш' гэсэн тул 11-02 (Даваа)-ны нийтлэлтэй тааруулсан. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "OCBC",
+      "published": "2026-11-02",
+      "instrument": "XAUUSD",
+      "target": 4250.0,
+      "horizon": "2026-12-31",
+      "url": "https://www.fxstreet.com/news/gold-recovery-toward-2027-despite-near-term-pressure-ocbc-202611020701",
+      "note": "End-2026 алтны прогнозоо $4,250 болгож бууруулсан; 2027-д сэргэнэ гэж үзэж байна. FXStreet-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
     },
     {
       "source": "Goldman Sachs",
@@ -415,16 +283,189 @@
       "added_by": "Claude (WebSearch, 2026-11-15)"
     },
     {
-      "kind": "analyst",
-      "source": "FXStreet Weekly",
-      "published": "2026-11-13",
+      "source": "Goldman Sachs",
+      "published": "2026-11-03",
+      "instrument": "EURGBP",
+      "target": 0.83,
+      "horizon": "3M",
+      "url": "https://www.exchangerates.org.uk/news/47659/2026-11-03-euro-to-pound-forecast-goldman-cuts-three-month-eur-gbp-view-to-0-83.html",
+      "note": "3 сарын прогнозоо 0.86-аас 0.83 болгож бууруулсан (фунтын талд). exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "FXStreet/Scotiabank",
+      "published": "2026-11-03",
       "instrument": "EURUSD",
-      "bias": "bearish",
+      "bias": "neutral",
       "horizon": "1W",
-      "url": "https://www.fxstreet.com/analysis/eur-usd-weekly-forecast-hawkish-fed-likely-to-push-the-us-dollar-even-higher-202611131523",
-      "note": "EUR/USD Weekly Forecast: Fed-ийн хүү өсгөх хүлээлт хосыг 1.1000-аас доош түлхэх магадлалтай; дэмжлэг 1.1000, 1.0951. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
+      "url": "https://fxstreet.com/news/euro-rebound-toward-11275-in-focus-against-us-dollar-scotiabank-202611031920",
+      "note": "Scotiabank: Neutral; 1.11 орчим дэмжлэг, ойрын долоо хоногт 1.1275 руу сэргэх боломж. Вэб хайлтын хураангуйгаас; хуудсыг шалгаагүй.",
+      "verified": false,
+      "kind": "analyst"
+    },
+    {
+      "source": "Reuters Poll",
+      "published": "2026-11-03",
+      "instrument": "EURUSD",
+      "target": 1.13,
+      "horizon": "3M",
+      "url": "https://www.kitco.com/news/off-the-wire/2026-11-03/weaker-dollar-views-stick-running-us-midterms-strategists-brace",
+      "note": "FX стратегичдын санал асуулга: EUR/USD 3 сарын медиан 1.13, 6 сарын 1.14, 12 сарын 1.16; 30-аас 17 нь ойрын 3 сард доллар илүү хүчтэй байна гэсэн. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
       "verified": false,
       "added_by": "Claude (WebSearch, 2026-11-15)"
+    },
+    {
+      "source": "JPMorgan",
+      "published": "2026-11-03",
+      "instrument": "USDCAD",
+      "target": 1.41,
+      "horizon": "2026-12-31",
+      "url": "https://www.exchangerates.org.uk/news/47658/2026-11-03-canadian-dollar-forecast-usd-cad-tipped-at-1-41-by-end-2026-early-2027.html",
+      "note": "2026 оны 12-р сард 1.41 (2027 эхэнд мөн 1.41 орчим). exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Standard Chartered",
+      "published": "2026-11-03",
+      "instrument": "XAUUSD",
+      "target": 4350.0,
+      "horizon": "3M",
+      "url": "https://www.exchangerates.org.uk/news/47662/2026-11-03-gold-price-forecast-standard-chartered-cuts-targets-but-maintains-4-700-recovery.html",
+      "note": "3M зорилтоо 4,350, 12M-ийг 4,700 болгож бууруулсан; Overweight хэвээр. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "FXStreet",
+      "published": "2026-11-04",
+      "instrument": "GBPUSD",
+      "bias": "bullish",
+      "horizon": "1W",
+      "url": "https://www.fxstreet.com/analysis/democrats-win-sweeps-the-markets-202611041011",
+      "note": "GBP/USD өсөх трендийн шугам идэвхтэй; R1 1.3510, S1 1.3300. Вэб хайлтын хураангуйгаас; хуудсыг шалгаагүй.",
+      "verified": false,
+      "kind": "analyst"
+    },
+    {
+      "source": "ING",
+      "published": "2026-11-05",
+      "instrument": "AUDUSD",
+      "target": 0.71,
+      "horizon": "2026-12-31",
+      "url": "https://www.exchangerates.org.uk/news/47684/2026-11-05-aud-usd-forecast-0-71-end-2026-target-ing.html",
+      "note": "End-2026 0.71 хэвээр; хүүгийн өгөөж дэмжинэ. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Scotiabank",
+      "published": "2026-11-05",
+      "instrument": "USDCAD",
+      "target": 1.39,
+      "horizon": "2026-12-31",
+      "url": "https://www.scotiabank.com/content/dam/scotiabank/sub-brands/scotiabank-economics/english/documents/foreign-exchange-outlook/fxoutlookNovember2026.pdf",
+      "note": "FX Outlook (11-р сарын 5): Q4 2026 зорилт 1.39, Q4 2027 1.34 — USDCAD-д bearish. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
+      "verified": false,
+      "added_by": "Claude (WebSearch, 2026-11-15)"
+    },
+    {
+      "source": "FXStreet Poll",
+      "published": "2026-11-06",
+      "instrument": "EURUSD",
+      "bias": "bullish",
+      "horizon": "1M",
+      "url": "https://www.fxstreet.com/rates-charts/forecast",
+      "note": "11-06 15:00 GMT: 1W bearish (33/67), 1M bullish (75/25), 1Q bullish. вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false,
+      "kind": "analyst"
+    },
+    {
+      "source": "Rabobank",
+      "published": "2026-11-06",
+      "instrument": "EURUSD",
+      "target": 1.1,
+      "horizon": "3M",
+      "url": "https://www.exchangerates.org.uk/news/47695/2026-11-06-euro-to-us-dollar-forecast-1-10-target-as-election-gains-fade-rabobank.html",
+      "note": "3M 1.10, 6M 1.11, 12M 1.12. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Rabobank",
+      "published": "2026-11-06",
+      "instrument": "GBPUSD",
+      "target": 1.31,
+      "horizon": "3M",
+      "url": "https://www.exchangerates.org.uk/news/47696/2026-11-06-rabobank-pound-to-dollar-forecast-1-30-as-rate-support-fades.html",
+      "note": "3M ба 6M 1.31, 12M 1.30. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Goldman Sachs",
+      "published": "2026-11-06",
+      "instrument": "XAUUSD",
+      "target": 4150.0,
+      "horizon": "2026-12-31",
+      "url": "https://kitco.com/news/off-the-wire/2026-11-06/gold-drops-stays-track-best-week-over-two-months",
+      "note": "End-2026 алтны прогнозоо 4,650-аас 4,150 болгож бууруулсан (Пүрэв, 11-05); Fed илүү хатуу. Kitco-гийн 11-06-ны нийтлэлтэй тааруулсан; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "kind": "analyst",
+      "source": "Forex.com",
+      "published": "2026-11-09",
+      "instrument": "AUDUSD",
+      "bias": "bearish",
+      "horizon": "1W",
+      "url": "https://www.forex.com/en-sg/news-and-analysis/aud-usd-forecast-currency-pair-of-the-week-november-9-2026/",
+      "note": "Currency Pair of the Week: чухал дэмжлэгүүдийг эвдсэн, чиг хандлага bearish болж эхэлсэн; RBA-ийн 'dovish hike'. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
+      "verified": false,
+      "added_by": "Claude (WebSearch, 2026-11-15)"
+    },
+    {
+      "source": "Nomura",
+      "published": "2026-11-09",
+      "instrument": "SP500",
+      "target": 7600.0,
+      "horizon": "2026-12-31",
+      "url": "https://www.nomura.co.jp/wealthstyle/article/0936/",
+      "note": "Үндсэн сценари: S&P 500 2026 эцэс 7,600 (8,000-аас бууруулсан), 2027-06 8,000, 2027 эцэс 8,300, 2028 эцэс 8,800; дээд 8,300 / доод 6,700. ES фючерс S&P 500-аас бага зэрэг зөрнө. Claude 2026-11-12-нд Nomura-гийн хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "ING",
+      "published": "2026-11-10",
+      "instrument": "EURUSD",
+      "bias": "neutral",
+      "horizon": "4-5M",
+      "url": "https://fxstreet.com/news/eur-usd-range-bound-then-recovering-ing-202611100916",
+      "note": "ING (Chris Turner): ойрын 4–5 сард 1.10–1.15 мужид сул арилжаалагдана, 2-р улирлаас сэргэж 2027 оны эцэст 1.18. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
+      "verified": false,
+      "added_by": "Claude (WebSearch, 2026-11-15)"
+    },
+    {
+      "source": "Nomura",
+      "published": "2026-11-10",
+      "instrument": "JPN225",
+      "target": 62000.0,
+      "horizon": "2026-12-31",
+      "url": "https://www.nomura.co.jp/wealthstyle/article/0938/",
+      "note": "Үндсэн сценари: 2026 эцэс 62,000 (70,000-аас бууруулсан), 2027-06 65,000, 2027 эцэс 66,000, 2028 эцэс 72,000. Дээд 72,000 / доод сценари бий. Claude 2026-11-12-нд Nomura-гийн хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "BNP Paribas",
+      "published": "2026-11-12",
+      "instrument": "EURJPY",
+      "target": 186.0,
+      "horizon": "2026-12-31",
+      "url": "https://www.exchangerates.org.uk/news/47758/2026-11-12-euro-to-yen-forecast-eur-could-buy-186-jpy-by-december-says-bnp-paribas.html",
+      "note": "2026-12: 186, 2027-03: 186, 2027-06: 189, 2027-09: 192. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "ING",
+      "published": "2026-11-12",
+      "instrument": "EURJPY",
+      "target": 179.0,
+      "horizon": "2027-03-31",
+      "url": "https://think.ing.com/articles/g10-fx-outlook-2027/",
+      "note": "G10 FX Outlook 2027: 4Q26 179, 1Q27 179, 2Q27 180, 3Q27 178, 4Q27 179; жилийн хандлага Neutral, доош эрсдэлтэй (spot 177.00). Claude 2026-12-12-нд ING-ийн сайтаас шууд уншсан (datePublished 2026-11-12)."
     },
     {
       "kind": "analyst",
@@ -440,37 +481,375 @@
     },
     {
       "kind": "analyst",
-      "source": "Forex.com",
-      "published": "2026-11-09",
-      "instrument": "AUDUSD",
+      "source": "FXStreet Weekly",
+      "published": "2026-11-13",
+      "instrument": "EURUSD",
       "bias": "bearish",
       "horizon": "1W",
-      "url": "https://www.forex.com/en-sg/news-and-analysis/aud-usd-forecast-currency-pair-of-the-week-november-9-2026/",
-      "note": "Currency Pair of the Week: чухал дэмжлэгүүдийг эвдсэн, чиг хандлага bearish болж эхэлсэн; RBA-ийн 'dovish hike'. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
+      "url": "https://www.fxstreet.com/analysis/eur-usd-weekly-forecast-hawkish-fed-likely-to-push-the-us-dollar-even-higher-202611131523",
+      "note": "EUR/USD Weekly Forecast: Fed-ийн хүү өсгөх хүлээлт хосыг 1.1000-аас доош түлхэх магадлалтай; дэмжлэг 1.1000, 1.0951. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
       "verified": false,
       "added_by": "Claude (WebSearch, 2026-11-15)"
     },
     {
-      "source": "Reuters Poll",
-      "published": "2026-11-03",
+      "source": "UBS",
+      "published": "2026-11-14",
       "instrument": "EURUSD",
-      "target": 1.13,
+      "target": 1.16,
+      "horizon": "2026-12-31",
+      "url": "https://www.exchangerates.org.uk/news/47775/2026-11-14-euro-to-dollar-price-news-forecast-ubs-expects-1-16-vs-usd-by-december.html",
+      "note": "2026-12: 1.16 хэвээр (11-02-ны дүгнэлтийг шинэчилсэн). exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Morgan Stanley",
+      "published": "2026-11-16",
+      "instrument": "SP500",
+      "target": 8700.0,
+      "horizon": "2027-12-31",
+      "url": "https://www.cnbc.com/2026/11/16/morgan-stanley-sp-500-target-2027.html",
+      "note": "Mike Wilson: 12 сарын/2027 эцсийн S&P 500 зорилт 8,000-аас 8,700 болгож өсгөсөн; 2026 эцсийн тусдаа зорилт алга. CNBC-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Wells Fargo",
+      "published": "2026-11-16",
+      "instrument": "SP500",
+      "target": 8200.0,
+      "horizon": "2027-12-31",
+      "url": "https://www.bloomberg.com/news/articles/2026-11-16/wells-fargo-sees-s-p-500-at-8-200-by-end-of-2027-as-profits-slow",
+      "note": "2027 эцэст 8,200; ашгийн өсөлт удааширна. Bloomberg-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Goldman Sachs",
+      "published": "2026-11-19",
+      "instrument": "EURGBP",
+      "target": 0.86,
+      "horizon": "12M",
+      "url": "https://www.poundsterlinglive.com/gbp-live-today/23897-pound-to-dollar-and-euro-forecast-2027-goldman-sachs",
+      "note": "12M 0.86 (11-03-ны тайраснаас хойш хэвээр). Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "Goldman Sachs",
+      "published": "2026-11-19",
+      "instrument": "EURUSD",
+      "target": 1.08,
       "horizon": "3M",
-      "url": "https://www.kitco.com/news/off-the-wire/2026-11-03/weaker-dollar-views-stick-running-us-midterms-strategists-brace",
-      "note": "FX стратегичдын санал асуулга: EUR/USD 3 сарын медиан 1.13, 6 сарын 1.14, 12 сарын 1.16; 30-аас 17 нь ойрын 3 сард доллар илүү хүчтэй байна гэсэн. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
-      "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-15)"
+      "url": "https://www.poundsterlinglive.com/gbp-live-today/23897-pound-to-dollar-and-euro-forecast-2027-goldman-sachs",
+      "note": "3M 1.08, 12M 1.15. Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
     },
     {
-      "source": "ING",
-      "published": "2026-11-10",
+      "source": "Goldman Sachs",
+      "published": "2026-11-19",
+      "instrument": "GBPUSD",
+      "target": 1.31,
+      "horizon": "3M",
+      "url": "https://www.poundsterlinglive.com/gbp-live-today/23897-pound-to-dollar-and-euro-forecast-2027-goldman-sachs",
+      "note": "3M 1.31 (1.37-оос), 12M 1.34 (1.30-аас). Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "Goldman Sachs",
+      "published": "2026-11-19",
+      "instrument": "XAUUSD",
+      "target": 4650.0,
+      "horizon": "2027-12-31",
+      "url": "https://www.exchangerates.org.uk/news/47814/2026-11-19-2027-gold-price-forecast-ubs-sees-5-000-goldman-cuts-to-4-650.html",
+      "note": "2027 эцсийн зорилтоо $5,400-аас $4,650 болгож бууруулсан (11-06-ны 2026 эцсийн $4,150-ийг орлоно). exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудас 403 тул шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Commerzbank",
+      "published": "2026-11-24",
+      "instrument": "AUDUSD",
+      "target": 0.7,
+      "horizon": "2026-12-31",
+      "url": "https://www.poundsterlinglive.com/aud/23925-australian-dollar-forecast-recovery-commerzbank-rba-rate-cuts-premature",
+      "note": "2026-12 0.70, 2027-09 0.67. Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "Commerzbank",
+      "published": "2026-11-24",
+      "instrument": "XAUUSD",
+      "target": 4100.0,
+      "horizon": "2027-12-31",
+      "url": "https://www.fxstreet.com/news/gold-headwinds-set-to-ease-into-2027-commerzbank-202611241324",
+      "note": "2027 эцэст $4,100 (өмнөх прогнозоос бууруулсан); дарамт 2027-д суларна. FXStreet-ээс; вэб хайлтын хураангуй, хуудас 403 тул шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Deutsche Bank",
+      "published": "2026-11-26",
+      "instrument": "DAX40",
+      "target": 28800.0,
+      "horizon": "2027-12-31",
+      "url": "https://www.handelsblatt.com/politik/deutschland/boerse-deutsche-bank-sieht-2027-dax-rekorde-und-erholung-bei-gold/100273015.html",
+      "note": "Kapitalmarktausblick: DAX 2027 эцэст 28,800 (~14% өсөлт). Handelsblatt/dpa. Claude 2026-12-05-нд хуудаснаас шууд уншсан."
+    },
+    {
+      "source": "Bank of America",
+      "published": "2026-11-26",
       "instrument": "EURUSD",
-      "bias": "neutral",
-      "horizon": "4-5M",
-      "url": "https://fxstreet.com/news/eur-usd-range-bound-then-recovering-ing-202611100916",
-      "note": "ING (Chris Turner): ойрын 4–5 сард 1.10–1.15 мужид сул арилжаалагдана, 2-р улирлаас сэргэж 2027 оны эцэст 1.18. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
+      "target": 1.09,
+      "horizon": "6M",
+      "url": "https://www.poundsterlinglive.com/usd/23938-us-dollar-forecasts-bank-of-america-2027-fed-hikes-pound-to-dollar-euro",
+      "note": "2027 H1-д ≤1.10, 6M 1.09, 2027 эцэс 1.15. Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "JPMorgan",
+      "published": "2026-11-26",
+      "instrument": "EURUSD",
+      "target": 1.05,
+      "horizon": "12M",
+      "url": "https://www.poundsterlinglive.com/eurusd/23940-euro-to-dollar-forecast-2027-jp-morgan-yield-supremacy",
+      "note": "12M 1.05 (2027-09-ийн 1.10-аас бууруулсан); АНУ-ын өгөөжийн давуу тал. Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "Deutsche Bank",
+      "published": "2026-11-26",
+      "instrument": "XAUUSD",
+      "target": 4500.0,
+      "horizon": "2027-12-31",
+      "url": "https://www.handelsblatt.com/politik/deutschland/boerse-deutsche-bank-sieht-2027-dax-rekorde-und-erholung-bei-gold/100273015.html",
+      "note": "Kapitalmarktausblick: алт 2027 эцэст $4,500 хүртэл сэргэж болно (сүүлд $3,500-аас доош унасан); төв банкуудын худалдан авалт, хүүгийн дарамт суларна. Handelsblatt/dpa. Claude 2026-12-12-нд хуудаснаас шууд уншсан."
+    },
+    {
+      "source": "Commerzbank",
+      "published": "2026-11-27",
+      "instrument": "EURUSD",
+      "target": 1.12,
+      "horizon": "2026-12-31",
+      "url": "https://www.fxstreet.com/news/euro-modest-downside-against-us-dollar-in-2027-commerzbank-202611270844",
+      "note": "2026 эцэс 1.12, 2027 эцэс 1.08 (2027-д EUR бага зэрэг сулрана). FXStreet-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Bank of America",
+      "published": "2026-11-27",
+      "instrument": "GBPUSD",
+      "target": 1.4,
+      "horizon": "12M",
+      "url": "https://www.poundsterlinglive.com/usd/23945-pound-to-dollar-forecast-1-40-bank-of-america-2027",
+      "note": "12M/2027 эцэс 1.40; USD-ийн өсөлт 2027 H2-д суларна. Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "JPMorgan",
+      "published": "2026-11-27",
+      "instrument": "GBPUSD",
+      "target": 1.29,
+      "horizon": "12M",
+      "url": "https://www.poundsterlinglive.com/usd/23945-pound-to-dollar-forecast-1-40-bank-of-america-2027",
+      "note": "12M 1.29 (BofA нийтлэлд иш татсан). Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "Nomura",
+      "published": "2026-11-27",
+      "instrument": "JPN225",
+      "target": 62000.0,
+      "horizon": "2026-12-31",
+      "url": "https://www.nomura.co.jp/wealthstyle/article/0962/",
+      "note": "Үндсэн сценари дахин баталсан: 2026-12 62,000, 2027-06 65,000, 2027-12 66,000; дээд 72,000 / доод 50,000. Claude 2026-11-28-нд хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "Bank of America",
+      "published": "2026-11-28",
+      "instrument": "EURGBP",
+      "target": 0.82,
+      "horizon": "12M",
+      "url": "https://www.poundsterlinglive.com/gbp-live-today/23955-pound-sterling-forecast-2027-morgan-stanley-key-underperformer-dollar-euro",
+      "note": "12M 0.82 (MS нийтлэлд иш татсан). Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "Morgan Stanley",
+      "published": "2026-11-28",
+      "instrument": "EURGBP",
+      "target": 0.85,
+      "horizon": "12M",
+      "url": "https://www.poundsterlinglive.com/gbp-live-today/23955-pound-sterling-forecast-2027-morgan-stanley-key-underperformer-dollar-euro",
+      "note": "12M 0.85. Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "Morgan Stanley",
+      "published": "2026-11-28",
+      "instrument": "EURUSD",
+      "target": 1.08,
+      "horizon": "2027-12-31",
+      "url": "https://www.poundsterlinglive.com/gbp-live-today/23955-pound-sterling-forecast-2027-morgan-stanley-key-underperformer-dollar-euro",
+      "note": "2027 эцэс 1.08 (1.16-аас бууруулсан). Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "Morgan Stanley",
+      "published": "2026-11-28",
+      "instrument": "GBPUSD",
+      "target": 1.27,
+      "horizon": "2027-12-31",
+      "url": "https://www.poundsterlinglive.com/gbp-live-today/23955-pound-sterling-forecast-2027-morgan-stanley-key-underperformer-dollar-euro",
+      "note": "2027 эцэс 1.27 (1.38-аас бууруулсан, 11-16); GBP 'key underperformer'. Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "Nomura",
+      "published": "2026-11-30",
+      "instrument": "EURUSD",
+      "target": 1.11,
+      "horizon": "2027-03-31",
+      "url": "https://www.nomura.co.jp/wealthstyle/article/0964/",
+      "note": "2027-03 1.11 (1.22-оос бууруулсан), 2027 эцэс 1.15 (1.25-аас). Claude 2026-12-05-нд хуудаснаас шууд уншсан."
+    },
+    {
+      "source": "Nomura",
+      "published": "2026-11-30",
+      "instrument": "USDJPY",
+      "target": 156.0,
+      "horizon": "2027-03-31",
+      "url": "https://www.nomura.co.jp/wealthstyle/article/0964/",
+      "note": "11-27-нд шинэчилсэн: 2026-12 157.5, 2027-03 156 (150-аас өсгөсөн), 2027-06 154, 2027-09 152, 2027-12 150. FRB-ийн хатуу бодлого; 2027 Q1-д USD оргилд хүрнэ. Claude 2026-12-05-нд хуудаснаас шууд уншсан."
+    },
+    {
+      "source": "MUFG",
+      "published": "2026-12-01",
+      "instrument": "EURJPY",
+      "target": 170.6,
+      "horizon": "2027-03-31",
+      "url": "https://www.mufgresearch.com/fx/monthly-foreign-exchange-outlook-december-2026/",
+      "note": "EUR/JPY: 2027 Q1 170.60, Q2 171.60, Q3 172.50, Q4 174.80 (одоо 173.50; консенсус Q1 173.00). 11-02-ны 173.60-ийг орлоно. MUFG Monthly FX Outlook (2026-12 дугаар), 2026-11-30-ны хаалтаар; огноо бичигдээгүй тул URL ба хаалтаас 12-01 гэж тогтоосон. Claude 2026-12-12-нд MUFG-ийн сайтаас шууд уншсан."
+    },
+    {
+      "source": "MUFG",
+      "published": "2026-12-01",
+      "instrument": "GBPJPY",
+      "target": 208.1,
+      "horizon": "2027-03-31",
+      "url": "https://www.mufgresearch.com/fx/monthly-foreign-exchange-outlook-december-2026/",
+      "note": "GBP/JPY: 2027 Q1 208.10, Q2 206.70, Q3 205.30, Q4 205.60 (одоо 207.96). 11-02-ны 203.00-ийг орлоно. MUFG Monthly FX Outlook (2026-12 дугаар), хүснэгт 2026-11-30-ны хаалтаар; хуудсанд огноо бичигдээгүй тул URL ба хаалтын огнооноос 12-01 гэж тогтоосон. Claude 2026-12-12-нд MUFG-ийн сайтаас шууд уншсан."
+    },
+    {
+      "source": "Bank of America",
+      "published": "2026-12-01",
+      "instrument": "SP500",
+      "target": 7800.0,
+      "horizon": "2027-12-31",
+      "url": "https://www.bloomberg.com/news/articles/2026-12-01/bofa-s-subramanian-sets-street-low-2027-s-p-500-target-of-7-800",
+      "note": "Savita Subramanian: 2027 эцэст 7,800 — томоохон банкуудаас хамгийн доогуур. Bloomberg-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "MUFG",
+      "published": "2026-12-01",
+      "instrument": "USDCHF",
+      "target": 0.852,
+      "horizon": "2027-03-31",
+      "url": "https://www.mufgresearch.com/fx/monthly-foreign-exchange-outlook-december-2026/",
+      "note": "USD/CHF: 2027 Q1 0.8520, Q2 0.8320, Q3 0.8130, Q4 0.7830 (одоо 0.8423). MUFG Monthly FX Outlook (2026-12 дугаар), хүснэгт 2026-11-30-ны хаалтаар; хуудсанд огноо бичигдээгүй тул URL ба хаалтын огнооноос 12-01 гэж тогтоосон. Claude 2026-12-12-нд MUFG-ийн сайтаас шууд уншсан."
+    },
+    {
+      "source": "UBS",
+      "published": "2026-12-01",
+      "instrument": "XAUUSD",
+      "target": 4250.0,
+      "horizon": "2026-12-31",
+      "url": "https://www.kitco.com/news/article/2026-12-01/golds-disappointing-year-prompts-ubs-cut-year-end-price-forecast-4250oz",
+      "note": "2026 эцсийн зорилтоо $4,250 болгож бууруулсан; 2027 эцэс $5,000 хэвээр. Kitco-оос; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Commonwealth Bank",
+      "published": "2026-12-03",
+      "instrument": "NZDUSD",
+      "target": 0.59,
+      "horizon": "2027-12-31",
+      "url": "https://www.poundsterlinglive.com/nzd/23992-new-zealand-dollar-recovery-forecast-2027",
+      "note": "2027 эцэс 0.59. Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "MUFG",
+      "published": "2026-12-03",
+      "instrument": "NZDUSD",
+      "target": 0.59,
+      "horizon": "12M",
+      "url": "https://www.poundsterlinglive.com/nzd/23992-new-zealand-dollar-recovery-forecast-2027",
+      "note": "12M 0.59. Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "Citi",
+      "published": "2026-12-03",
+      "instrument": "SP500",
+      "target": 8300.0,
+      "horizon": "2027-12-31",
+      "url": "https://www.cnbc.com/2026/12/03/citigroup-sp-500-2027-target.html",
+      "note": "Scott Chronert: S&P 500 2027 эцэст 8,300 (~12% өсөлт); ашгийн өсөлт удаашрах ч хагас дамжуулагч өсөх зайтай. CNBC-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "FXStreet",
+      "published": "2026-12-04",
+      "instrument": "EURUSD",
+      "bias": "bearish",
+      "horizon": "1W",
+      "url": "https://www.fxstreet.com/analysis/eur-usd-weekly-forecast-fed-hike-coming-us-dollar-to-keep-running-202612041432",
+      "note": "EUR/USD Weekly: 6 долоо хоног дараалан унасан, ~1.0850; Fed хүү өсгөнө, USD өсөлт үргэлжлэх, техник эргэлтийн дохио алга. вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
       "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-15)"
+      "kind": "analyst"
+    },
+    {
+      "source": "OCBC",
+      "published": "2026-12-04",
+      "instrument": "XAUUSD",
+      "target": 4500.0,
+      "horizon": "2027-12-31",
+      "url": "https://www.fxstreet.com/news/gold-4-500-end-2027-target-maintained-ocbc-202612041346",
+      "note": "2027 эцсийн $4,500 зорилтоо хэвээр үлдээсэн (11-02-ны 2026 эцсийн $4,250-ыг орлоно). FXStreet-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Westpac",
+      "published": "2026-12-06",
+      "instrument": "AUDUSD",
+      "target": 0.7,
+      "horizon": "2027-03-31",
+      "url": "https://www.exchangerates.org.uk/news/47912/2026-12-06-aud-usd-forecast-three-banks-see-different-2027-paths-for-australian-dollar.html",
+      "note": "Westpac 11-30-ны прогнозын хүснэгт: 2027-03 0.70, 2027-12 0.71. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Crédit Agricole",
+      "published": "2026-12-06",
+      "instrument": "USDCAD",
+      "target": 1.42,
+      "horizon": "2027-03-31",
+      "url": "https://www.exchangerates.org.uk/news/47913/2026-12-06-canadian-dollar-forecast-credit-agricole-scales-back-2027-recovery.html",
+      "note": "2027-03 1.42, 2027-12 1.36 (1.32-оос өсгөсөн). exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудас 403 тул шалгаагүй.",
+      "verified": false
+    },
+    {
+      "source": "Crédit Agricole",
+      "published": "2026-12-08",
+      "instrument": "GBPUSD",
+      "target": 1.38,
+      "horizon": "2027-12-31",
+      "url": "https://www.poundsterlinglive.com/usd/24009-pound-to-dollar-consensus-forecast-2027-big-banks",
+      "note": "2027 эцэс 1.38 (12M 1.39); ойрын хугацаанд GBP хэт худалдан авсан тул зарж байна. Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
+    },
+    {
+      "source": "FXStreet",
+      "published": "2026-12-11",
+      "instrument": "EURUSD",
+      "bias": "bearish",
+      "horizon": "1W",
+      "url": "https://www.fxstreet.com/analysis/eur-usd-weekly-forecast-bears-seized-control-as-us-fed-hinted-at-more-hikes-202612111501",
+      "note": "EUR/USD Weekly: 2026 оны доод цэг ~1.0754; ECB-ийн хүү өсгөлт EUR-г аврахгүй, буурах чиглэл 2027 эхэнд үргэлжилнэ. вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false,
+      "kind": "analyst"
+    },
+    {
+      "source": "FXStreet",
+      "published": "2026-12-11",
+      "instrument": "GBPUSD",
+      "bias": "bearish",
+      "horizon": "1W",
+      "url": "https://fxstreet.com/news/gbp-usd-price-forecast-bears-flirt-with-12900-april-2025-low-ahead-of-uk-macro-data-202612110502",
+      "note": "GBP/USD Price Forecast: 2025 оны 4-р сараас хойш анх 1.2900-ээс доош. вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false,
+      "kind": "analyst"
     }
   ]
 }
