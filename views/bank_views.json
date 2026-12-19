@@ -13,163 +13,6 @@
   },
   "views": [
     {
-      "source": "JPMorgan",
-      "published": "2026-10-28",
-      "instrument": "USDCHF",
-      "target": 0.82,
-      "horizon": "2026-12-31",
-      "url": "https://www.exchangerates.org.uk/news/47599/2026-10-28-swiss-franc-forecast-why-zero-swiss-rates-do-not-settle-chf-s-direction.html",
-      "note": "2026-12: 0.82, 2027 дунд: 0.85. Хураангуйд 'Лхагва гарагийн ханш' гэсэн тул 10-28 (Лхагва)-ны нийтлэлтэй тааруулсан. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "MUFG",
-      "published": "2026-10-30",
-      "instrument": "EURUSD",
-      "target": 1.12,
-      "horizon": "2026-12-31",
-      "url": "https://mufgresearch.com/fx/monthly-foreign-exchange-outlook-november-2026/",
-      "note": "Monthly FX Outlook (11-р сар): end-Q4 2026 зорилт 1.12 (консенсус 1.13). Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
-      "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-15)"
-    },
-    {
-      "source": "MUFG",
-      "published": "2026-10-30",
-      "instrument": "USDJPY",
-      "target": 155,
-      "horizon": "2026-12-31",
-      "url": "https://mufgresearch.com/fx/monthly-foreign-exchange-outlook-november-2026/",
-      "note": "Monthly FX Outlook (11-р сар): end-Q4 2026 зорилт 155 (консенсус 156). Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
-      "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-15)"
-    },
-    {
-      "source": "MUFG",
-      "published": "2026-11-02",
-      "instrument": "EURJPY",
-      "target": 173.6,
-      "horizon": "Q4 2026",
-      "url": "https://www.mufgresearch.com/fx/monthly-foreign-exchange-outlook-november-2026",
-      "note": "MUFG сарын FX тойм (11-р сар): одоо 175.81 → 173.60, 2027 Q3: 175.80; иенийн аажим чангаралт. Банкны өөрийн сайт; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "UBS",
-      "published": "2026-11-02",
-      "instrument": "EURUSD",
-      "target": 1.16,
-      "horizon": "2026-12-31",
-      "url": "https://www.exchangerates.org.uk/news/47655/2026-11-02-euro-to-us-dollar-forecast-ubs-retains-1-16-target-for-end-2026.html",
-      "note": "End-2026 1.16 зорилтоо хадгалсан; уналт суурь үзүүлэлтээс хэтэрсэн гэж үзэж сэргэлт хүлээж байна. Мэдээний сайтын (exchangerates.org.uk) нийтлэлээс; банкны анхны тайлангаар шалгаагүй.",
-      "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-04)"
-    },
-    {
-      "source": "MUFG",
-      "published": "2026-11-02",
-      "instrument": "GBPJPY",
-      "target": 203.0,
-      "horizon": "Q4 2026",
-      "url": "https://www.mufgresearch.com/fx/monthly-foreign-exchange-outlook-november-2026",
-      "note": "MUFG сарын FX тойм (11-р сар): одоо 211.01 → 203.00, дараа нь 205.20, 203.70, 202.10. Банкны өөрийн сайт; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "UBS",
-      "published": "2026-11-02",
-      "instrument": "GBPUSD",
-      "target": 1.38,
-      "horizon": "2026-12-31",
-      "url": "https://www.exchangerates.org.uk/news/47656/2026-11-02-british-pound-forecast-short-positions-could-support-pound-recovery-ubs.html",
-      "note": "2026 оны 12-р сард 1.38; Их Британийн өгөгдөл сайжирсан, фунтын эсрэг богино позиц их байгаа нь сэргэлтийг дэмжинэ. Мэдээний сайтын (exchangerates.org.uk) нийтлэлээс; банкны анхны тайлангаар шалгаагүй.",
-      "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-04)"
-    },
-    {
-      "source": "Crédit Agricole",
-      "published": "2026-11-02",
-      "instrument": "USDCHF",
-      "target": 0.84,
-      "horizon": "2026-12-31",
-      "url": "https://www.exchangerates.org.uk/news/47644/2026-11-02-usd-chf-forecast-the-franc-s-rally-has-an-interest-rate-problem.html",
-      "note": "2026-12: 0.84, 2027-12: 0.80. Хураангуйд 'Даваа гарагийн ханш' гэсэн тул 11-02 (Даваа)-ны нийтлэлтэй тааруулсан. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "OCBC",
-      "published": "2026-11-02",
-      "instrument": "XAUUSD",
-      "target": 4250.0,
-      "horizon": "2026-12-31",
-      "url": "https://www.fxstreet.com/news/gold-recovery-toward-2027-despite-near-term-pressure-ocbc-202611020701",
-      "note": "End-2026 алтны прогнозоо $4,250 болгож бууруулсан; 2027-д сэргэнэ гэж үзэж байна. FXStreet-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "Goldman Sachs",
-      "published": "2026-11-02",
-      "instrument": "XBRUSD",
-      "target": 105,
-      "horizon": "2026-12-31",
-      "url": "https://oilprice.com/Latest-Energy-News/World-News/Goldman-Sachs-Raises-December-Brent-Oil-Price-Forecast-to-105.html",
-      "note": "12-р сарын Brent прогнозоо $90-ээс $105 болгосон (Ойрхи Дорнод, Орос-Украины нийлүүлэлтийн эрсдэл). 11-р сарын 2-нд Brent $110 орчим байсан. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
-      "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-15)"
-    },
-    {
-      "source": "Goldman Sachs",
-      "published": "2026-11-02",
-      "instrument": "XTIUSD",
-      "target": 94,
-      "horizon": "2026-12-31",
-      "url": "https://oilprice.com/Latest-Energy-News/World-News/Goldman-Sachs-Raises-December-Brent-Oil-Price-Forecast-to-105.html",
-      "note": "12-р сарын WTI прогноз $94. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
-      "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-15)"
-    },
-    {
-      "source": "Goldman Sachs",
-      "published": "2026-11-03",
-      "instrument": "EURGBP",
-      "target": 0.83,
-      "horizon": "3M",
-      "url": "https://www.exchangerates.org.uk/news/47659/2026-11-03-euro-to-pound-forecast-goldman-cuts-three-month-eur-gbp-view-to-0-83.html",
-      "note": "3 сарын прогнозоо 0.86-аас 0.83 болгож бууруулсан (фунтын талд). exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "Reuters Poll",
-      "published": "2026-11-03",
-      "instrument": "EURUSD",
-      "target": 1.13,
-      "horizon": "3M",
-      "url": "https://www.kitco.com/news/off-the-wire/2026-11-03/weaker-dollar-views-stick-running-us-midterms-strategists-brace",
-      "note": "FX стратегичдын санал асуулга: EUR/USD 3 сарын медиан 1.13, 6 сарын 1.14, 12 сарын 1.16; 30-аас 17 нь ойрын 3 сард доллар илүү хүчтэй байна гэсэн. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
-      "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-15)"
-    },
-    {
-      "source": "JPMorgan",
-      "published": "2026-11-03",
-      "instrument": "USDCAD",
-      "target": 1.41,
-      "horizon": "2026-12-31",
-      "url": "https://www.exchangerates.org.uk/news/47658/2026-11-03-canadian-dollar-forecast-usd-cad-tipped-at-1-41-by-end-2026-early-2027.html",
-      "note": "2026 оны 12-р сард 1.41 (2027 эхэнд мөн 1.41 орчим). exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
-      "source": "Standard Chartered",
-      "published": "2026-11-03",
-      "instrument": "XAUUSD",
-      "target": 4350.0,
-      "horizon": "3M",
-      "url": "https://www.exchangerates.org.uk/news/47662/2026-11-03-gold-price-forecast-standard-chartered-cuts-targets-but-maintains-4-700-recovery.html",
-      "note": "3M зорилтоо 4,350, 12M-ийг 4,700 болгож бууруулсан; Overweight хэвээр. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false
-    },
-    {
       "source": "ING",
       "published": "2026-11-05",
       "instrument": "AUDUSD",
@@ -557,17 +400,6 @@
       "verified": false
     },
     {
-      "source": "FXStreet",
-      "published": "2026-12-04",
-      "instrument": "EURUSD",
-      "bias": "bearish",
-      "horizon": "1W",
-      "url": "https://www.fxstreet.com/analysis/eur-usd-weekly-forecast-fed-hike-coming-us-dollar-to-keep-running-202612041432",
-      "note": "EUR/USD Weekly: 6 долоо хоног дараалан унасан, ~1.0850; Fed хүү өсгөнө, USD өсөлт үргэлжлэх, техник эргэлтийн дохио алга. вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false,
-      "kind": "analyst"
-    },
-    {
       "source": "OCBC",
       "published": "2026-12-04",
       "instrument": "XAUUSD",
@@ -637,6 +469,38 @@
       "url": "https://www.fxstreet.com/news/japanese-yen-recovery-against-us-dollar-expected-in-2027-rabobank-202612021740",
       "note": "Jane Foley: 3M 156 (10-р сард 155, 8-р сард 158); USD/JPY 160-аас дээш нь USD-ийн хүчнээс, JPY 2027-д сэргэнэ. FXStreet-ээс (огноо URL-ын 202612021740 кодоос); вэб хайлтын хураангуй, хуудас сүлжээнд хаалттай тул шалгаагүй.",
       "verified": false
+    },
+    {
+      "source": "TD Securities",
+      "published": "2026-12-03",
+      "instrument": "USDCAD",
+      "target": 1.4,
+      "horizon": "2027-03-31",
+      "url": "https://www.fxstreet.com/news/canadian-dollar-poised-for-gains-against-us-dollar-in-2027-td-securities-202612030937",
+      "note": "Q1 2027 1.40 (3 сартай хамгийн ойр); Q2 1.37, 2027 оны эцэст 1.35; 1.43-ыг дээд хязгаар гэж үзнэ. FXStreet-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй. Огноо URL-ын 202612030937-аас.",
+      "verified": false
+    },
+    {
+      "source": "FXStreet",
+      "published": "2026-12-14",
+      "instrument": "XAUUSD",
+      "bias": "bearish",
+      "horizon": "1W",
+      "url": "https://www.fxstreet.com/analysis/gold-price-forecast-xau-usd-sellers-to-retain-control-in-the-final-full-week-of-2026-202612140343",
+      "note": "'XAU/USD sellers to retain control in the final full week of 2026' — 2026 оны сүүлчийн бүтэн долоо хоногт худалдагчид давамгай. Вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false,
+      "kind": "analyst"
+    },
+    {
+      "source": "FXStreet",
+      "published": "2026-12-17",
+      "instrument": "EURUSD",
+      "bias": "bearish",
+      "horizon": "1W",
+      "url": "https://www.fxstreet.com/news/eur-usd-price-forecast-holds-gains-above-10650-but-maintaining-bearish-technical-bias-202612170537",
+      "note": "'Holds gains above 1.0650, but maintaining bearish technical bias' — техникийн хандлага bearish (ECB шийдвэрээс өмнө). Вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false,
+      "kind": "analyst"
     }
   ]
 }
