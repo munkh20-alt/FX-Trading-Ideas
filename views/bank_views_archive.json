@@ -426,6 +426,62 @@
       "verified": false,
       "kind": "analyst",
       "archived_on": "2026-12-19"
+    },
+    {
+      "source": "ING",
+      "published": "2026-11-05",
+      "instrument": "AUDUSD",
+      "target": 0.71,
+      "horizon": "2026-12-31",
+      "url": "https://www.exchangerates.org.uk/news/47684/2026-11-05-aud-usd-forecast-0-71-end-2026-target-ing.html",
+      "note": "End-2026 0.71 хэвээр; хүүгийн өгөөж дэмжинэ. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false,
+      "archived_on": "2026-12-23"
+    },
+    {
+      "source": "Scotiabank",
+      "published": "2026-11-05",
+      "instrument": "USDCAD",
+      "target": 1.39,
+      "horizon": "2026-12-31",
+      "url": "https://www.scotiabank.com/content/dam/scotiabank/sub-brands/scotiabank-economics/english/documents/foreign-exchange-outlook/fxoutlookNovember2026.pdf",
+      "note": "FX Outlook (11-р сарын 5): Q4 2026 зорилт 1.39, Q4 2027 1.34 — USDCAD-д bearish. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
+      "verified": false,
+      "added_by": "Claude (WebSearch, 2026-11-15)",
+      "archived_on": "2026-12-23"
+    },
+    {
+      "source": "Rabobank",
+      "published": "2026-11-06",
+      "instrument": "EURUSD",
+      "target": 1.1,
+      "horizon": "3M",
+      "url": "https://www.exchangerates.org.uk/news/47695/2026-11-06-euro-to-us-dollar-forecast-1-10-target-as-election-gains-fade-rabobank.html",
+      "note": "3M 1.10, 6M 1.11, 12M 1.12. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false,
+      "archived_on": "2026-12-23"
+    },
+    {
+      "source": "Rabobank",
+      "published": "2026-11-06",
+      "instrument": "GBPUSD",
+      "target": 1.31,
+      "horizon": "3M",
+      "url": "https://www.exchangerates.org.uk/news/47696/2026-11-06-rabobank-pound-to-dollar-forecast-1-30-as-rate-support-fades.html",
+      "note": "3M ба 6M 1.31, 12M 1.30. exchangerates.org.uk-ээс; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false,
+      "archived_on": "2026-12-23"
+    },
+    {
+      "source": "Goldman Sachs",
+      "published": "2026-11-06",
+      "instrument": "XAUUSD",
+      "target": 4150.0,
+      "horizon": "2026-12-31",
+      "url": "https://kitco.com/news/off-the-wire/2026-11-06/gold-drops-stays-track-best-week-over-two-months",
+      "note": "End-2026 алтны прогнозоо 4,650-аас 4,150 болгож бууруулсан (Пүрэв, 11-05); Fed илүү хатуу. Kitco-гийн 11-06-ны нийтлэлтэй тааруулсан; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false,
+      "archived_on": "2026-12-23"
     }
   ]
 }
