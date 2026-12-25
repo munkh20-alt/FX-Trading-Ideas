@@ -76,6 +76,8 @@ _MACRO = re.compile(r"\b(?:inflation|cpi|pce|ppi|gdp|jobs?|payrolls?|unemploymen
 _CCY_WORD = re.compile(r"\b(?:dollars?|euros?|yen|pound|sterling|francs?|loonie|aussie|kiwi|greenback|ecb|fomc|boe|boj|rba|rbnz|snb|"
                        r"federal reserve|bank of (?:england|japan|canada))\b", re.I)
 _CBANK = re.compile(r"\b(?:Fed|FOMC|ECB|BoE|BoJ|BOJ|RBA|RBNZ|SNB|BoC|(?i:federal reserve|bank of (?:england|japan|canada)))\b")
+# «ECB» нь Английн крикетийн холбоо ч мөн; спортын мэдээг хаяна
+_SPORT = re.compile(r"\b(?:cricket\w*|t20|wickets?|batters?|ashes|football\w*|soccer|rugby|premier league|playoffs?|olympics?)\b", re.I)
 _OPEN_SOURCES = ("GDELT/", "Yahoo")      # нээлттэй хайлтын эх сурвалж — шүүлтүүр хэрэгтэй (төв банк, FXStreet, Finnhub-д үгүй)
 
 
@@ -84,6 +86,8 @@ def relevant(title: str, source: str = "GDELT/") -> bool:
     if not str(source).startswith(_OPEN_SOURCES):
         return True
     t = title or ""
+    if _SPORT.search(t):
+        return False
     if _PAIR.search(t) and cbank.tag_ccys(t):
         return True
     if _STRONG.search(t) or _CBANK.search(t):

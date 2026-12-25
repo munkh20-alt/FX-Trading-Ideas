@@ -40,6 +40,8 @@ def test_default_setting_is_not_risk_off():
 @pytest.mark.parametrize("title,ok", [
     ("I set Windows Firewall to block every app from the internet by default", False),
     ("APA Secures Five - Year Gas Pipeline Deal With AGL Energy", False), ("UK footballer signs deal", False),
+    ("Moeen Ali and Alex Hales lose appeals over ECB block on Afghanistan T20 league", False),
+    ("ECB keeps door open to another hike", True),
     ("RBA minutes flag inflation above 3 % until late 2027", True), ("Gold climbs as dollar slips", True),
     ("EUR/USD holds 1.0656", True), ("Central bank keeps policy unchanged", True)])
 def test_relevance(title, ok):
