@@ -3,15 +3,17 @@
 
 Эх сурвалж (гарчиг + холбоос л хадгална — зохиогчийн эрх):
   * Finnhub market news (category=forex; FINNHUB_API_KEY — байхгүй бол анхааруулгатай алгасна)
-  * GDELT DOC API (түлхүүргүй; минутад цөөн дуудлага — кэш 30 мин)
-  * Төв банкуудын албан ёсны RSS (Fed, ECB, BoE, BoJ) + FXStreet — cbank.py-ийн кэшээс
+  * GDELT DOC API (түлхүүргүй; 5 секундэд 1 дуудлага — 429 өгвөл хүлээж дахин оролдоно)
+  * Төв банкуудын албан ёсны RSS (Fed, ECB, BoE, BoJ) + FXStreet + Yahoo Finance — cbank.py-ийн кэшээс
+Форекс/макро сэдэвгүй гарчгийг (relevant) хаяна: GDELT-ийн хайлт «default», «deal» гэх мэт үгтэй хамаагүй мэдээ өгдөг.
 Оноолох арга (get_scorer("auto")):
   * FinBERT (ProsusAI/finbert) — `transformers` суусан бол (анх ажиллахад ~440 MB загвар татна);
   * Лексикон (анхдагч, нэмэлт сангүй) — төв банкны hawkish/dovish хэллэг (cbank.hawk_dove), валютын өсөлт/уналтын
     үйл үг, эрсдэлийн хандлагын (risk-on/off) үгс.
-Кэш: cache/news_sentiment.parquet {published_utc, source, title, url, ccy, polarity, risk_tone, scorer} (30 хоног).
+Кэш: cache/news_sentiment_v2.parquet {published_utc, source, title, url, ccy, polarity, risk_tone, scorer} (30 хоног).
 Нэгтгэл: 72 цагийн цонх, 24 цагийн хагас задрал; зөвхөн published_utc < as_of (ирээдүй рүү харахгүй).
 """
+import json
 import os
 import re
 import time
@@ -22,13 +24,17 @@ import numpy as np
 import pandas as pd
 
 from . import cbank
+from .errtext import safe
 from .util import to_utc
 
-CACHE = "news_sentiment.parquet"
+CACHE = "news_sentiment_v2.parquet"      # v2: валютын шошго, хамаарлын шүүлтүүр зассан (хуучин мөрүүд буруу шошготой)
+META = "news_sentiment_meta.json"        # сүүлийн оролдлогын цаг ба эх сурвалж бүрийн бодит үр дүн
 COLS = ["published_utc", "source", "title", "url", "ccy", "polarity", "risk_tone", "scorer"]
 KEEP_DAYS = 30
 WINDOW_H, HALF_LIFE_H = 72.0, 24.0
 REFRESH_S = 30 * 60
+STALE_H = 36.0                           # хамгийн шинэ гарчиг үүнээс хуучин бол «хуучирсан» гэж мэдээлнэ
+GDELT_WAITS = (6.0, 12.0)                # GDELT: 5 секундэд 1 дуудлага
 CCYS = ("USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD")
 GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 GDELT_Q = ('(forex OR "exchange rate" OR "central bank" OR "interest rate" OR inflation OR "federal reserve" OR ecb '
@@ -37,7 +43,8 @@ FINNHUB_URL = "https://finnhub.io/api/v1/news"
 UA = {"User-Agent": "Mozilla/5.0 (fx-research; read-only)"}
 BANK_CCY = {"Fed": "USD", "ECB": "EUR", "BoE": "GBP", "BoJ": "JPY"}
 
-RISK_OFF = [r"sell-?off", r"recession", r"crisis", r"\bwar\b", r"tariffs?", r"default", r"plunge[sd]?", r"turmoil",
+RISK_OFF = [r"sell-?off", r"recession", r"crisis", r"\bwar\b", r"tariffs?",
+            r"(?:debt|sovereign|loan|bond|credit)[- ]defaults?", r"defaults? on\b", r"plunge[sd]?", r"turmoil",
             r"fears?", r"safe[- ]haven", r"flight to (?:safety|quality)", r"slump(?:s|ed)?", r"crash(?:es|ed)?",
             r"contagion", r"escalat\w+", r"sanctions?", r"downgrade[sd]?", r"risk[- ]off", r"volatil\w+", r"panic"]
 RISK_ON = [r"rall(?:y|ies|ied)", r"record high", r"optimism", r"stimulus", r"\bdeal\b", r"ceasefire", r"rebound(?:s|ed)?",
@@ -58,7 +65,33 @@ def safe_url(u: str) -> Optional[str]:
 
 OTHER = re.compile(r"\b(rupees?|rupiah|yuan|renminbi|peso|lira|won|real|ringgit|rand|forint|zloty|baht|krona|krone|shekel|"
                    r"dinar|dirham|riyal|gold|silver|oil|wti|brent|bitcoin|ether|stocks?|equities|shares|xau|xag)\b", re.I)
-_PAIR = re.compile(r"\b([A-Z]{3})/([A-Z]{3})\b")
+_PAIR = re.compile(rf"(?<![A-Za-z])(?:([A-Z]{{3}})/([A-Z]{{3}})|({cbank._CODES})({cbank._CODES}))(?![A-Za-z])")
+
+# Хамаарал: шууд форекс/төв банкны хэллэг, ЭСВЭЛ (валют/улсын шошго + макро/зах зээлийн үг)
+_STRONG = re.compile(r"\b(?:forex|fx|foreign[- ]exchange|exchange rates?|currenc(?:y|ies)|central banks?|monetary policy|"
+                     r"interest rates?|rate (?:hikes?|cuts?|decision)|dollar index|basis points?)\b", re.I)
+_MACRO = re.compile(r"\b(?:inflation|cpi|pce|ppi|gdp|jobs?|payrolls?|unemployment|jobless|tariffs?|trade|yields?|treasur\w+|bonds?|"
+                    r"recession|econom\w+|pmi|retail sales|stocks?|wall street|equit\w+|futures|price|prices|spot|ounce|"
+                    r"forecast|hawkish|dovish|minutes|policy|rates?|hikes?|cuts?)\b", re.I)
+_CCY_WORD = re.compile(r"\b(?:dollars?|euros?|yen|pound|sterling|francs?|loonie|aussie|kiwi|greenback|ecb|fomc|boe|boj|rba|rbnz|snb|"
+                       r"federal reserve|bank of (?:england|japan|canada))\b", re.I)
+_CBANK = re.compile(r"\b(?:Fed|FOMC|ECB|BoE|BoJ|BOJ|RBA|RBNZ|SNB|BoC|(?i:federal reserve|bank of (?:england|japan|canada)))\b")
+_OPEN_SOURCES = ("GDELT/", "Yahoo")      # нээлттэй хайлтын эх сурвалж — шүүлтүүр хэрэгтэй (төв банк, FXStreet, Finnhub-д үгүй)
+
+
+def relevant(title: str, source: str = "GDELT/") -> bool:
+    """Гарчиг валют, төв банк, макро эдийн засагт хамаатай эсэх."""
+    if not str(source).startswith(_OPEN_SOURCES):
+        return True
+    t = title or ""
+    if _PAIR.search(t) and cbank.tag_ccys(t):
+        return True
+    if _STRONG.search(t) or _CBANK.search(t):
+        return True
+    if not cbank.tag_ccys(t):
+        return False
+    moves = re.search(f"{UP}|{DOWN}", t, re.I)
+    return bool(_MACRO.search(t) or (_CCY_WORD.search(t) and moves) or ("XAU" in cbank.tag_ccys(t) and moves))
 
 
 def ccys_of(title: str, hint: Optional[str] = None) -> List[str]:
@@ -77,7 +110,7 @@ def attribute(title: str, hint: Optional[str] = None) -> List[tuple]:
     head = t[:m.start()] if m else t
     pr = _PAIR.search(head) or (_PAIR.search(t) if not m else None)
     if pr:
-        b, q = pr.group(1).upper(), pr.group(2).upper()
+        b, q = (pr.group(1) or pr.group(3)), (pr.group(2) or pr.group(4))
         out = ([(b, 1)] if b in CCYS else []) + ([(q, -1)] if q in CCYS else [])
         if out:
             return out
@@ -174,10 +207,14 @@ def parse_gdelt(blob: dict) -> List[dict]:
     return out
 
 
-def from_gdelt() -> List[dict]:
+def from_gdelt(waits=None) -> List[dict]:
     import requests
-    r = requests.get(GDELT_URL, params={"query": GDELT_Q, "mode": "ArtList", "format": "json", "maxrecords": 75,
-                                        "timespan": "72h", "sort": "DateDesc"}, timeout=40, headers=UA)
+    for wait in (*(GDELT_WAITS if waits is None else waits), None):
+        r = requests.get(GDELT_URL, params={"query": GDELT_Q, "mode": "ArtList", "format": "json", "maxrecords": 75,
+                                            "timespan": "72h", "sort": "DateDesc"}, timeout=40, headers=UA)
+        if r.status_code != 429 or wait is None:
+            break
+        time.sleep(wait)
     r.raise_for_status()
     if not r.text.lstrip().startswith("{"):
         raise RuntimeError(r.text[:120])                       # GDELT хязгаар: «Please limit requests…»
@@ -188,9 +225,37 @@ def from_central_banks(root: str) -> List[dict]:
     f = cbank.feeds(root)
     out = [{"published_utc": pd.Timestamp(x["time"]), "source": x["bank"], "title": x["title"], "url": x["link"],
             "_hint": BANK_CCY.get(x["bank"])} for x in f.get("items", []) if x.get("time")]
-    out += [{"published_utc": pd.Timestamp(x["time"]), "source": f.get("news_source", "FXStreet"), "title": x["title"],
-             "url": x["link"]} for x in f.get("news", []) if x.get("time")]
+    out += [{"published_utc": pd.Timestamp(x["time"]), "title": x["title"], "url": x["link"],
+             "source": x.get("source") or f.get("news_source", "FXStreet")} for x in f.get("news", []) if x.get("time")]
     return out
+
+
+def feed_status(root: str) -> dict:
+    """cbank.feeds-ийн бодит төлөв: төв банкны RSS-үүдийг нэгтгэж, мэдээний эх сурвалж (FXStreet, Yahoo) тус бүрийг тусад нь."""
+    st = cbank.feeds(root).get("status") or {}
+    news = {k: dict(v) for k, v in st.items() if k in (cbank.NEWS[0], cbank.YAHOO)}
+    banks = {k: v for k, v in st.items() if k not in news}
+    if not banks:
+        return news
+    bad = [k for k, v in banks.items() if not v.get("ok")]
+    one = {"ok": len(bad) < len(banks), "n": sum(v.get("n", 0) for v in banks.values()),
+           "last_ok": max((v.get("last_ok") or "" for v in banks.values()), default="") or None}
+    if bad:
+        one["msg"] = "татагдсангүй: " + ", ".join(bad)
+    return {"Төв банк RSS": one, **news}
+
+
+def _read_meta(root: str) -> dict:
+    try:
+        with open(os.path.join(root, "cache", META), encoding="utf-8") as fh:
+            m = json.load(fh)
+        return m if isinstance(m, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _newest(df: pd.DataFrame) -> Optional[str]:
+    return pd.to_datetime(df["published_utc"], utc=True).max().isoformat() if df is not None and len(df) else None
 
 
 def load_cache(root: str) -> pd.DataFrame:
@@ -201,31 +266,38 @@ def load_cache(root: str) -> pd.DataFrame:
 
 
 def refresh(root: str, max_age_s: float = REFRESH_S, scorer=None) -> tuple:
-    """Шинэ гарчгуудыг татаж оноолоод кэшид нэмнэ. (DataFrame, meta). Сүлжээгүй бол хуучин кэш."""
+    """Шинэ гарчгуудыг татаж оноолоод кэшид нэмнэ. (DataFrame, meta). Сүлжээгүй бол хуучин кэш.
+    meta["sources"] = эх сурвалж бүрийн сүүлийн оролдлогын бодит үр дүн — кэшээс буцаасан үед ч (өмнө нь хоосон ирж,
+    самбарт бүх эх сурвалж унасан байхад «ok» гэж харагддаг байв)."""
     path = os.path.join(root, "cache", CACHE)
-    old = load_cache(root)
-    if os.path.exists(path) and time.time() - os.path.getmtime(path) < max_age_s:
-        return old, {"cached": True, "sources": {}, "scorer": (old["scorer"].iloc[-1] if len(old) else None)}
+    old, meta = load_cache(root), _read_meta(root)
+    if meta.get("checked") and 0 <= time.time() - float(meta["checked"]) < max_age_s and os.path.exists(path):
+        return old, {"cached": True, "sources": meta.get("sources", {}), "newest": _newest(old),
+                     "scorer": (old["scorer"].iloc[-1] if len(old) else None)}
     # Эх сурвалжуудыг ЗЭРЭГ татна — GDELT (40 сек хүртэл) ба төв банкны RSS-ийг дараалан хүлээхгүй
     from concurrent.futures import ThreadPoolExecutor
-    arts, src = [], {}
-    jobs = (("Finnhub", from_finnhub), ("GDELT", from_gdelt), ("Төв банк RSS", lambda: from_central_banks(root)))
+    arts, src, stamp = [], {}, pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds")
+    jobs = (("Finnhub", from_finnhub), ("GDELT", from_gdelt), ("RSS", lambda: from_central_banks(root)))
     with ThreadPoolExecutor(max_workers=len(jobs)) as ex:
         futs = [(name, ex.submit(fn)) for name, fn in jobs]
         for name, fu in futs:
             try:
                 got = fu.result()
                 arts += got
-                src[name] = {"ok": True, "n": len(got)}
+                src[name] = {"ok": True, "n": len(got), "last_ok": stamp}
             except LookupError as e:
                 src[name] = {"ok": False, "skipped": True, "msg": str(e)}
             except Exception as e:  # noqa: BLE001
-                src[name] = {"ok": False, "msg": str(e)[:140]}
+                src[name] = {"ok": False, "msg": safe(e, 140),
+                             "last_ok": ((meta.get("sources") or {}).get(name) or {}).get("last_ok")}
+    if src.get("RSS", {}).get("ok"):       # RSS-ийн дотор хэдэн эх сурвалж бий — тус бүрийн үнэн төлөвөөр солино
+        src.pop("RSS")
+        src.update(feed_status(root))
     seen = set(old["url"]) if len(old) else set()
     new = []
     for a in arts:
         u = safe_url(a.get("url"))
-        if not u or u in seen or not a.get("title"):
+        if not u or u in seen or not a.get("title") or not relevant(a["title"], a["source"]):
             continue
         seen.add(u)
         new.append({**a, "url": u, "published_utc": to_utc(a["published_utc"])})
@@ -235,7 +307,8 @@ def refresh(root: str, max_age_s: float = REFRESH_S, scorer=None) -> tuple:
         rows = [{"published_utc": a["published_utc"], "source": a["source"], "title": a["title"], "url": a["url"],
                  "ccy": encode(attribute(a["title"], a.get("_hint"))), "polarity": s["polarity"], "risk_tone": s["risk_tone"],
                  "scorer": scorer.name} for a, s in zip(new, sc)]
-        df = pd.concat([old, pd.DataFrame(rows, columns=COLS)], ignore_index=True)
+        add = pd.DataFrame(rows, columns=COLS)
+        df = pd.concat([old, add], ignore_index=True) if len(old) else add
     else:
         df = old.copy()
     if len(df):
@@ -245,7 +318,22 @@ def refresh(root: str, max_age_s: float = REFRESH_S, scorer=None) -> tuple:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     df.to_parquet(path + ".tmp", index=False)
     os.replace(path + ".tmp", path)
-    return df, {"cached": False, "sources": src, "scorer": scorer.name, "added": len(new)}
+    mp = os.path.join(root, "cache", META)
+    with open(mp + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump({"checked": time.time(), "sources": src}, fh, ensure_ascii=False)
+    os.replace(mp + ".tmp", mp)
+    return df, {"cached": False, "sources": src, "scorer": scorer.name, "added": len(new), "newest": _newest(df)}
+
+
+def health(df: pd.DataFrame, meta: dict, now=None) -> dict:
+    """Самбарын төлөв: ok = ядаж нэг эх сурвалж ажилласан БА хамгийн шинэ гарчиг STALE_H цагаас залуу."""
+    now = to_utc(now if now is not None else pd.Timestamp.now(tz="UTC"))
+    newest = meta.get("newest") or _newest(df)
+    age = (now - to_utc(newest)).total_seconds() / 3600 if newest else None
+    srcs = meta.get("sources") or {}
+    return {"ok": bool(age is not None and age <= STALE_H and any(v.get("ok") for v in srcs.values())),
+            "scorer": meta.get("scorer"), "sources": srcs, "cached": meta.get("cached", False), "articles": int(len(df)),
+            "newest": newest, "newest_age_h": None if age is None else round(age, 1)}
 
 
 def aggregate(df: pd.DataFrame, as_of, window_h: float = WINDOW_H, half_life_h: float = HALF_LIFE_H) -> dict:
@@ -295,8 +383,12 @@ def top_headlines(df: pd.DataFrame, as_of, n: int = 12) -> List[dict]:
     as_of = to_utc(as_of)
     t = pd.to_datetime(df["published_utc"], utc=True)
     d = df[(t < as_of) & (t >= as_of - pd.Timedelta(hours=WINDOW_H))].copy()
-    d["_k"] = d["polarity"].abs() + d["risk_tone"].abs()
-    d = d.sort_values(["published_utc"], ascending=False).head(60).sort_values("_k", ascending=False).head(n)
+    # Ижил гарчиг олон домэйнд давтагддаг → нэгийг нь; шинэ ба хүчтэй дохиотойг эрэмбэлж сонгоно (24 цагийн хагас задрал)
+    d["_t"] = d["title"].str.lower().str.replace(r"[^a-z0-9]+", " ", regex=True).str.strip()
+    d = d.sort_values("published_utc", ascending=False).drop_duplicates("_t").head(60)
+    age = (as_of - pd.to_datetime(d["published_utc"], utc=True)).dt.total_seconds() / 3600
+    d["_k"] = (0.3 + d["polarity"].abs() + d["risk_tone"].abs()) * 0.5 ** (age / HALF_LIFE_H)
+    d = d.sort_values("_k", ascending=False).head(n)
     return [{"time": pd.Timestamp(r.published_utc).isoformat(), "source": r.source, "title": r.title, "url": r.url,
              "ccy": r.ccy, "polarity": float(r.polarity), "risk_tone": float(r.risk_tone)}
             for r in d.sort_values("published_utc", ascending=False).itertuples(index=False)]

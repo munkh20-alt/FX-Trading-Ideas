@@ -5,12 +5,14 @@
 оноонд шууд нөлөөлөхгүй — эхлээд research.py-ийн гурван хэсэгт шалгалтаар тэсэх ёстой.
 """
 import io
+import json
 import os
 import time
 from typing import Optional
 
 import numpy as np
 import pandas as pd
+from .errtext import safe
 from .util import to_utc
 
 AREA = {"USD": "US", "EUR": "XM", "JPY": "JP", "GBP": "GB", "CHF": "CH", "AUD": "AU", "NZD": "NZ", "CAD": "CA"}
@@ -113,6 +115,9 @@ Y2_SERIES = {"USD": "DGS2", "EUR": "ECB_Y2"}       # бусад валютын 2
 SERIES_START = "2008-01-01"
 Y2_CHG = 20                                        # хүүний зөрүүний momentum (арилжааны өдөр)
 MACRO_FILE = "macro_series.parquet"
+MACRO_META = "macro_series_meta.json"              # цуврал бүрийн эх сурвалж, анхааруулга (кэшээс уншихад ч үнэн төлөв харагдана)
+MACRO_COLS = FRED_IDS + ("ECB_Y2",)
+RETRY_H = 1.0                                      # дутуу татагдсан бол 12 цаг биш, 1 цагийн дараа дахин оролдоно
 FRED_TIMEOUT = (10, 45)                            # (холболт, уншилт) сек — гацсан холболтыг удаан хүлээхгүй
 ECB_TIMEOUT = (10, 60)
 
@@ -154,16 +159,46 @@ def _ecb_y2(start: str = SERIES_START) -> pd.Series:
     return s.sort_index()
 
 
+def _primary(root: str, missing) -> dict:
+    """FRED татагдахгүй үед (GitHub-ийн серверээс байнга гацдаг) ижил тоог анхдагч эх сурвалжаас нь: Сангийн яам
+    (DGS2, DGS10, T10Y2Y, DFII10), CBOE (VIXCLS). {цуврал: (Series, эх сурвалжийн нэр)}."""
+    from . import crossasset as ca, usmacro as um
+    out = {}
+    lo = pd.Timestamp(SERIES_START, tz="UTC")
+    if {"DGS2", "DGS10", "T10Y2Y"} & set(missing):
+        t = um.treasury(root)
+        if t is not None and len(t):
+            src = "АНУ-ын Сангийн яам"
+            out.update(DGS2=(t["y2"], src), DGS10=(t["y10"], src), T10Y2Y=((t["y10"] - t["y2"]).round(2), src))
+    if "DFII10" in missing:
+        s = ca.real_yield(root)
+        if s is not None and len(s):
+            out["DFII10"] = (s, "АНУ-ын Сангийн яам (TIPS)")
+    if "VIXCLS" in missing:
+        s = um.vix(root)
+        if s is not None and len(s):
+            out["VIXCLS"] = (s, "CBOE")
+    return {k: (s[s.index >= lo].dropna().rename(k), src) for k, (s, src) in out.items() if k in missing}
+
+
 def macro_series(root: str, max_age_h: float = 12) -> tuple:
-    """(DataFrame, meta). Багана: DGS2, DGS10, T10Y2Y, DFII10, VIXCLS, ECB_Y2. Татаж чадаагүй цуврал кэшээс,
-    тэр ч алга бол байхгүй (анхааруулга meta['warnings']-д)."""
+    """(DataFrame, meta). Багана: DGS2, DGS10, T10Y2Y, DFII10, VIXCLS, ECB_Y2. FRED-ээс татаж чадаагүй цувралыг анхдагч
+    эх сурвалжаас (_primary), тэр ч үгүй бол хуучин кэшээс авна; аль нь ч алга бол meta['missing']-д бичнэ."""
     path = os.path.join(root, "cache", MACRO_FILE)
+    mpath = os.path.join(root, "cache", MACRO_META)
     old = None
     if os.path.exists(path):
         try:
             old = pd.read_parquet(path)
-            if time.time() - os.path.getmtime(path) < max_age_h * 3600:
-                return old, {"sources": {"cache": "cache/" + MACRO_FILE}, "warnings": [], "cached": True}
+            try:
+                with open(mpath, encoding="utf-8") as fh:
+                    m = json.load(fh)
+            except (OSError, ValueError):
+                m = {"sources": {"cache": "cache/" + MACRO_FILE}, "warnings": []}
+            m["missing"] = [c for c in MACRO_COLS if c not in old]
+            ttl = max_age_h if not (m["missing"] or m.get("stale")) else min(max_age_h, RETRY_H)
+            if time.time() - os.path.getmtime(path) < ttl * 3600:
+                return old, {**m, "cached": True}
         except Exception:  # noqa: BLE001
             old = None
     # Цувралуудыг ЗЭРЭГ татна: FRED заримдаа гацдаг тул дараалан татахад (5 × 60 сек + ECB) санаа гаргах ажил 12 цаг
@@ -178,20 +213,37 @@ def macro_series(root: str, max_age_h: float = 12) -> tuple:
             try:
                 cols[name], srcs[name] = fu.result()
             except Exception as e:  # noqa: BLE001
-                warns.append(f"{name}: {str(e)[:100]}")
+                warns.append(f"{name}: {safe(e, 100)}")
+    miss = [c for c in FRED_IDS if c not in cols]
+    if miss:
+        try:
+            alt = _primary(root, miss)
+        except Exception as e:  # noqa: BLE001
+            alt = {}
+            warns.append(f"анхдагч эх сурвалж: {safe(e, 100)}")
+        for c, (s, src) in alt.items():
+            cols[c], srcs[c] = s, src
+        warns = [w for w in warns if w.split(":")[0] not in alt]      # ижил тоо анхдагч эх сурвалжаас ирсэн — алдаа биш
+    missing = [c for c in MACRO_COLS if c not in cols]
     if not cols:
         return old, {"sources": {}, "warnings": warns + (["бүх цуврал амжилтгүй — хуучин кэш"] if old is not None else []),
-                     "cached": old is not None}
-    df = pd.DataFrame(cols).sort_index()
+                     "missing": [c for c in MACRO_COLS if old is None or c not in old], "cached": old is not None}
+    stale = []
     if old is not None:                              # татаж чадаагүй цувралыг хуучин кэшээс үлдээнэ
         for c in old.columns:
-            if c not in df:
-                df[c] = old[c].reindex(df.index.union(old.index))
+            if c not in cols:
+                cols[c] = old[c].dropna()            # индексийг нийлүүлнэ: шинэ цувралын огноонд байхгүй мөр алдагдахгүй
+                stale.append(c)
                 warns.append(f"{c}: хуучин кэшийн утга")
+    df = pd.DataFrame(cols).sort_index()
+    meta = {"sources": srcs, "warnings": warns, "stale": stale, "missing": [c for c in missing if c not in df]}
     os.makedirs(os.path.dirname(path), exist_ok=True)
     df.to_parquet(path + ".tmp")
     os.replace(path + ".tmp", path)
-    return df, {"sources": srcs, "warnings": warns, "cached": False}
+    with open(mpath + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(meta, fh, ensure_ascii=False)
+    os.replace(mpath + ".tmp", mpath)
+    return df, {**meta, "cached": False}
 
 
 def _prior(s: pd.Series, as_of) -> pd.Series:

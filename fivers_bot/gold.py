@@ -19,6 +19,7 @@ from typing import Optional
 import pandas as pd
 
 from . import chart as ch
+from .consensus import latest_only
 from .indicators import enrich
 
 SYMBOL = "XAUUSD"
@@ -102,9 +103,7 @@ def macro_drivers(us_now: Optional[dict], cx_now: Optional[dict]) -> list:
 def bank_targets(views: list, live: float, today: date) -> Optional[dict]:
     """views/bank_views.json-ийн XAUUSD-ийн тоон зорилтууд (сүүлийн 120 хоног) ба шинжээчдийн чиглэл."""
     rows, bias = [], {"bullish": 0, "bearish": 0, "neutral": 0}
-    for v in views or []:
-        if v.get("instrument") != SYMBOL:
-            continue
+    for v in latest_only([v for v in views or [] if v.get("instrument") == SYMBOL]):   # банк зорилтоо шинэчилбэл хуучныг тоолохгүй
         try:
             pub = datetime.strptime(str(v.get("published", ""))[:10], "%Y-%m-%d").date()
         except ValueError:
@@ -113,7 +112,7 @@ def bank_targets(views: list, live: float, today: date) -> Optional[dict]:
             continue
         if v.get("target") is not None:
             rows.append({"source": v.get("source", "?"), "published": pub.isoformat(), "target": float(v["target"]),
-                         "horizon": v.get("horizon", ""), "verified": bool(v.get("verified"))})
+                         "horizon": v.get("horizon", ""), "verified": v.get("verified") is not False})
         elif v.get("bias") in bias:
             bias[v["bias"]] += 1
     if not rows and not any(bias.values()):

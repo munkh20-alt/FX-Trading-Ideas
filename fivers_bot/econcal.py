@@ -25,6 +25,7 @@ from typing import List, Optional, Tuple
 import pandas as pd
 
 from . import news
+from .errtext import safe
 from .util import to_utc
 
 MT5_FILE = os.path.join(os.environ.get("APPDATA", ""), "MetaQuotes", "Terminal", "Common", "Files", "fxbot_calendar.json")
@@ -395,7 +396,7 @@ def load(cache_dir: str, force: bool = False, provider: str = "auto") -> Tuple[L
             ingest_mt5_history(cache_dir)
         meta["archive_rows"] = archive([e for e in ev if e.get("time_utc") is not None or e.get("time") is not None], cache_dir)
     except Exception as e:  # noqa: BLE001 — архив нь туслах; календарийг зогсоохгүй
-        meta["archive_error"] = str(e)[:160]
+        meta["archive_error"] = safe(e)
     return ev, meta
 
 
@@ -410,7 +411,7 @@ def _attempter(tried: list):
             tried.append({"name": name, "ok": False, "skipped": True, "msg": str(e)})
             return None
         except Exception as e:  # noqa: BLE001 — дараагийн эх сурвалж руу
-            tried.append({"name": name, "ok": False, "msg": str(e)[:160]})
+            tried.append({"name": name, "ok": False, "msg": safe(e)})
             return None
     return attempt
 

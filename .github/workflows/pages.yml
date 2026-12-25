@@ -1,12 +1,15 @@
 name: FX ideas (Pages + Yahoo fallback)
 
 # Үндсэн нийтлэл: зохиогчийн компьютер (tools/publish_local.py) цаг тутам MT5-ийн (брокерын) үнээр gh-pages салбар руу
-# push хийнэ. Энэ workflow цаг тутам шалгана: компьютерийн нийтлэл 2 цагаас хуучин (эсвэл gh-pages алга) бол Yahoo-гоор
-# санаа гаргаж gh-pages руу push хийнэ. Pages-ийн эх сурвалж «GitHub Actions» бол gh-pages-ийн агуулгыг (эсвэл Yahoo-гийн
+# push хийнэ. Энэ workflow 10 минут тутам шалгана (юу хийхийг .github/scripts/pages_action.sh шийднэ): компьютерийн
+# нийтлэл 2 цагаас хуучин, эсвэл gh-pages алга, эсвэл Yahoo-гийн хувилбар 50 минутаас хуучин бол Yahoo-гоор санаа
+# гаргаж gh-pages руу push хийнэ. Pages-ийн эх сурвалж «GitHub Actions» бол gh-pages-ийн агуулгыг (эсвэл Yahoo-гийн
 # хувилбарыг) deploy хийнэ; «Deploy from a branch: gh-pages» бол GitHub шууд үйлчилнэ (deploy алхам алгасагдана).
 on:
   schedule:
-    - cron: "37 * * * *"        # цаг тутам (UTC); компьютерийн нийтлэл HH:05-д
+    # Цагт 1 удаа шинэчлэх зорилготой. GitHub товлосон ажиллагааг олноор нь алгасдаг (12/22–12/24-нд цагт 1 биш,
+    # өдөрт 3–5 удаа эхэлсэн) тул 6 боломж өгч, шинэ байвал «skip» болгоно. Баталгаа биш — магадлалыг өсгөнө.
+    - cron: "7,17,27,37,47,57 * * * *"
   workflow_dispatch:            # Actions -> Run workflow
     inputs:
       force:
@@ -33,10 +36,13 @@ jobs:
       FXBOT_PUBLIC: "1"
       FXBOT_PRICE_SOURCE: yahoo
       FXBOT_AUTO_MIN: "60"
+      # Заавал биш, үнэгүй түлхүүрүүд (Settings → Secrets and variables → Actions). Байхгүй бол тухайн эх сурвалжийг алгасна
+      FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
       PYTHONIOENCODING: utf-8
       TZ: UTC
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Pages mode and PC publisher freshness
         id: mode
         env:
@@ -49,29 +55,35 @@ jobs:
             age=$(( $(date +%s) - $(git log -1 --format=%ct origin/gh-pages) ))
             author=$(git log -1 --format=%an origin/gh-pages)
           fi
-          fresh=false
-          if [ "$author" = "fxbot-publisher" ] && [ "$age" -lt 7200 ] && [ "$FORCE" != "true" ]; then fresh=true; fi
-          echo "Pages source: $build_type | gh-pages: $author, $((age / 60)) min old | PC site fresh: $fresh"
-          echo "fresh=$fresh" >> "$GITHUB_OUTPUT"
+          stamp() { python3 -c 'import json,sys; print(json.load(sys.stdin).get("exported_at") or "")' 2>/dev/null || true; }
+          BRANCH_AT=$(git show origin/gh-pages:api/mode.json 2>/dev/null | stamp)
+          # Сайтад яг одоо байгаа хувилбар; уншигдахгүй бол хоосон = «хоцорсон» гэж үзнэ
+          url="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/api/mode.json"
+          LIVE_AT=$(curl -fsSL --max-time 20 "$url?v=$(date +%s)" 2>/dev/null | stamp)
+          action=$(EVENT="$GITHUB_EVENT_NAME" AUTHOR="$author" AGE="$age" BRANCH_AT="$BRANCH_AT" LIVE_AT="$LIVE_AT" \
+            bash .github/scripts/pages_action.sh)
+          echo "Pages source: $build_type | gh-pages: $author, $((age / 60)) min old | branch: ${BRANCH_AT:-?} | live: ${LIVE_AT:-?} | action: $action" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "action=$action" >> "$GITHUB_OUTPUT"
           echo "build_type=$build_type" >> "$GITHUB_OUTPUT"
           # «Deploy from a branch» (legacy) үед GitHub gh-pages-ийг өөрөө үйлчилнэ; бусад үед энд deploy хийнэ
-          if [ "$build_type" = "legacy" ]; then deploy=false; else deploy=true; fi
+          if [ "$build_type" = "legacy" ] || [ "$action" = "skip" ]; then deploy=false; else deploy=true; fi
           echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
-      - name: Use the PC publisher's site (MT5 prices)
-        if: steps.mode.outputs.fresh == 'true'
+      - name: Use the site already on gh-pages
+        if: steps.mode.outputs.action == 'redeploy'
         run: |
           mkdir site
           git archive --format=tar origin/gh-pages | tar -x -C site
-      - uses: actions/setup-python@v5
-        if: steps.mode.outputs.fresh != 'true'
+      - uses: actions/setup-python@v6
+        if: steps.mode.outputs.action == 'build'
         with:
           python-version: "3.12"
           cache: pip
-      - if: steps.mode.outputs.fresh != 'true'
+      - if: steps.mode.outputs.action == 'build'
         run: pip install -r requirements.txt
       - name: Restore previous reports and data cache
-        if: steps.mode.outputs.fresh != 'true'
-        uses: actions/cache/restore@v4
+        if: steps.mode.outputs.action == 'build'
+        uses: actions/cache/restore@v5
         with:
           path: |
             cache
@@ -79,25 +91,25 @@ jobs:
           key: fxbot-${{ github.run_id }}
           restore-keys: fxbot-
       - name: Generate ideas (Yahoo prices)
-        if: steps.mode.outputs.fresh != 'true'
+        if: steps.mode.outputs.action == 'build'
         run: |
           set +e
           python -m fivers_bot ideas > build.log 2>&1
           echo "ideas exit code: $?" >> build.log
           tail -n 60 build.log
       - name: Export static dashboard
-        if: steps.mode.outputs.fresh != 'true'
+        if: steps.mode.outputs.action == 'build'
         run: python -m fivers_bot.export_static site
       - name: Save cache
-        if: always() && steps.mode.outputs.fresh != 'true'
-        uses: actions/cache/save@v4
+        if: always() && steps.mode.outputs.action == 'build'
+        uses: actions/cache/save@v5
         with:
           path: |
             cache
             reports
           key: fxbot-${{ github.run_id }}
       - name: Push the Yahoo site to gh-pages
-        if: steps.mode.outputs.fresh != 'true'
+        if: steps.mode.outputs.action == 'build'
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_TYPE: ${{ steps.mode.outputs.build_type }}
@@ -109,7 +121,7 @@ jobs:
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/gh-pages
           # «Deploy from a branch» үед GitHub-ийн өөрийн Pages build-ийг баталгаатай эхлүүлнэ
           if [ "$BUILD_TYPE" = "legacy" ]; then gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" > /dev/null || true; fi
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         if: steps.mode.outputs.deploy == 'true'
         with:
           path: site

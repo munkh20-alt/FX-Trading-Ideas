@@ -22,6 +22,7 @@ from . import sentiment as sentm
 from .backtest import load_calibration
 from .research import load_target_curve
 from .scenario import base_2r, prob as scenario_prob
+from .errtext import safe
 from .consensus import consensus, key, load_views, prune, save_view, validate
 from .risk import allocate
 from .strategy import analyze_all, apply_extra, apply_institutional, apply_profiles, grade_from_ev, select
@@ -53,7 +54,7 @@ def load_institutional(args, cfg):
         try:
             cot_data = cotm.load(os.path.join(HERE, "cache"))
         except cotm.CotError as e:
-            notes.append(f"COT ашиглах боломжгүй: {e}")
+            notes.append(f"COT ашиглах боломжгүй: {safe(e, 300)}")
     events = None
     ncfg = cfg.get("news", {})
     if ncfg.get("enabled", True) and not args.synthetic and not getattr(args, "no_news", False):
@@ -67,7 +68,7 @@ def load_institutional(args, cfg):
                                    if not t["ok"] and not t.get("skipped"))
                          + (f" · түлхүүргүй тул алгассан: {', '.join(skipped)}" if skipped else ""))
         except newsm.NewsError as e:
-            notes.append(f"Мэдээний шүүлтүүр ажиллахгүй: {e} — календарийг өөрөө шалгана уу")
+            notes.append(f"Мэдээний шүүлтүүр ажиллахгүй: {safe(e, 300)} — календарийг өөрөө шалгана уу")
     icfg = dict(icfg, _events=events, _news=ncfg)
     return icfg, views, cot_data, notes
 
@@ -138,9 +139,9 @@ def _fetch_all(insts, args, workers, max_age=None):
                     d1, h4 = dm.closed_d1(d1, now), dm.closed_h4(h4, now)
                 data[inst["symbol"]] = (d1, h4, live, age)
             except dm.DataError as e:
-                failed.append(f"{inst['symbol']}: өгөгдөл татаж чадсангүй ({e})")
+                failed.append(f"{inst['symbol']}: өгөгдөл татаж чадсангүй ({safe(e, 300)})")
             except Exception as e:  # noqa: BLE001
-                failed.append(f"{inst['symbol']}: {e}")
+                failed.append(f"{inst['symbol']}: {safe(e, 300)}")
     notes, st = [], dm.mt5_stats()
     if st["slow_connects"]:
         notes.append(f"MT5 терминал удаан хариулсан: {st['slow_connects']} удаа, нийт {st['slow_s']:.0f} сек "
@@ -226,8 +227,11 @@ def run_ideas(args, cfg):
                 rates[f"{ccy}USD"] = 1.0
 
     if not ideas:
-        print("Санаа гаргах өгөгдөл олдсонгүй. Интернэт холболт / yfinance-ээ шалгана уу.")
-        for f in failed:
+        if closed and not failed:
+            print("Бүх зах зээл хаалттай (амралт/баяр) — шинэ санаа гаргахгүй. Өмнөх тайлан хэвээр.")
+        else:
+            print("Санаа гаргах өгөгдөл олдсонгүй. Интернэт холболт / yfinance-ээ шалгана уу.")
+        for f in closed + failed:
             print("  -", f)
         return 2
 
@@ -314,11 +318,11 @@ def run_ideas(args, cfg):
         esi_scored = None if args.synthetic else surprise.score(econcal.load_archive(os.path.join(HERE, "cache")))
     except Exception as e:  # noqa: BLE001
         esi_scored = None
-        inst_notes.append(f"Эдийн засгийн сюрприз тооцож чадсангүй: {str(e)[:120]}")
+        inst_notes.append(f"Эдийн засгийн сюрприз тооцож чадсангүй: {safe(e, 120)}")
     try:
         mx_tab, mx_meta = (None, {"warnings": []}) if args.synthetic else macrom.macro_series(HERE)
     except Exception as e:  # noqa: BLE001
-        mx_tab, mx_meta = None, {"warnings": [str(e)[:120]]}
+        mx_tab, mx_meta = None, {"warnings": [safe(e, 120)]}
     if mx_meta.get("warnings"):
         inst_notes.append("Макро цуврал (FRED/ECB): " + "; ".join(mx_meta["warnings"][:4]))
     if esi_scored is not None:
@@ -339,7 +343,7 @@ def run_ideas(args, cfg):
             if bad:
                 inst_notes.append("Мэдээний сентимент: " + "; ".join(b[:90] for b in bad))
         except Exception as e:  # noqa: BLE001
-            inst_notes.append(f"Мэдээний сентимент тооцож чадсангүй: {str(e)[:120]}")
+            inst_notes.append(f"Мэдээний сентимент тооцож чадсангүй: {safe(e, 120)}")
     for i in chosen:
         try:
             sgn = 1 if i.side == "BUY" else -1
@@ -432,7 +436,7 @@ def run_ideas(args, cfg):
                                      market.get("calendar") if isinstance(market, dict) else None, gold_chosen)
             goldm.print_brief(gold_brief)
         except Exception as e:  # noqa: BLE001 — тойм; санааг зогсоохгүй
-            inst_notes.append(f"Алтны тойм тооцож чадсангүй: {str(e)[:120]}")
+            inst_notes.append(f"Алтны тойм тооцож чадсангүй: {safe(e, 120)}")
     report = {"created_utc": now.isoformat(), "synthetic": bool(args.synthetic), "account": cfg["account"], "gold": gold_brief,
               "summary": summary, "ideas": [i.to_dict() for i in chosen], "data_errors": failed, "closed_markets": closed, "market": market,
               "us_macro": us_now, "cross_asset": cx_now,

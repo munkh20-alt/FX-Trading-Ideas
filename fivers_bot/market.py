@@ -12,6 +12,7 @@ import pandas as pd
 
 from . import chart as chartm
 from . import indicators as ind
+from .errtext import safe
 
 
 def _r(v, n=4):
@@ -104,7 +105,9 @@ def calendar_rows(events, now) -> list:
 
 
 def sources(root: str) -> list:
-    """Өгөгдлийн эх сурвалж бүрийн төлөв (сүүлд шинэчлэгдсэн хугацаа)."""
+    """Өгөгдлийн эх сурвалж бүрийн төлөв (сүүлд шинэчлэгдсэн хугацаа). ok = файл байгаа БА хэвийн хугацаандаа шинэчлэгдсэн;
+    RSS-д сүүлийн татах оролдлогын бодит үр дүн (файл байгаа эсэхээр биш — 403 авсан эх сурвалж «ok» болдог байв)."""
+    from . import cbank
     from . import data as dm
     cache = os.path.join(root, "cache")
     cot = sorted(glob.glob(os.path.join(cache, "cot_norm_*.parquet")), key=os.path.getmtime)
@@ -122,47 +125,71 @@ def sources(root: str) -> list:
                 return json.load(fh).get("created")
         except (OSError, ValueError):
             return None
+    def by_file(path, hours):
+        """{ok, updated, _late}: файл байгаа ба `hours` цагаас залуу."""
+        up = _mtime(path)
+        late = up is not None and datetime.now(timezone.utc) - datetime.fromisoformat(up) > timedelta(hours=hours)
+        return {"ok": up is not None and not late, "updated": up, "_late": late}
+
+    try:
+        with open(os.path.join(cache, "cbank_feeds.json"), encoding="utf-8") as fh:
+            feeds = json.load(fh)
+    except (OSError, ValueError):
+        feeds = {}
+    fst = feeds.get("status") or {}
+    banks = {k: v for k, v in fst.items() if k not in (cbank.NEWS[0], cbank.YAHOO)}
+
+    def by_status(name):
+        v = fst.get(name) or {}
+        return {"ok": bool(v.get("ok")), "updated": v.get("last_ok"), "_err": v.get("msg")}
+
     mt5 = dm.mt5_status()
-    return [
+    rows = [
         {"name": "MT5 терминал (брокерын үнэ)", "use": "Үнэ, спред, contract size", "ok": mt5["connected"],
          "detail": ("Холбогдсон" + (f" · серверийн цаг UTC{mt5['offset']:+g}" if mt5.get("offset") is not None else ""))
          if mt5["connected"] else f"Холбогдоогүй ({mt5['reason']}) — Yahoo руу шилжинэ", "updated": None},
         {"name": "Yahoo Finance", "use": "Нөөц үнийн эх сурвалж (зөвхөн судалгаа, туршилт)", "ok": True,
          "detail": "MT5 холбогдоогүй үед ашиглагдана; брокерын үнээс зөрж болно", "updated": None},
-        {"name": "CFTC COT", "use": "Том тоглогчдын байршил (долоо хоног бүр)", "ok": bool(cot),
-         "detail": "Мягмар гарагийн байршил, Баасан гарагт нийтлэгддэг", "updated": _mtime(cot[-1]) if cot else None},
+        {"name": "CFTC COT", "use": "Том тоглогчдын байршил (долоо хоног бүр)",
+         "detail": "Мягмар гарагийн байршил, Баасан гарагт нийтлэгддэг (баярын үеэр огноо шилждэг)",
+         **by_file(cot[-1] if cot else "", 72)},
         {"name": "ForexFactory календарь", "use": "Эдийн засгийн мэдээ, мэдээний түгжээ",
-         "ok": os.path.exists(os.path.join(cache, "ff_calendar_thisweek.json")), "detail": "Энэ долоо хоногийн мэдээ",
-         "updated": _mtime(os.path.join(cache, "ff_calendar_thisweek.json"))},
-        {"name": "Crypto Fear & Greed", "use": "Криптогийн сэтгэл зүй", "ok": os.path.exists(os.path.join(cache, "crypto_fng.json")),
-         "detail": "alternative.me", "updated": _mtime(os.path.join(cache, "crypto_fng.json"))},
+         "detail": "Энэ долоо хоногийн мэдээ", **by_file(os.path.join(cache, "ff_calendar_thisweek.json"), 24)},
+        {"name": "Crypto Fear & Greed", "use": "Криптогийн сэтгэл зүй", "detail": "alternative.me",
+         **by_file(os.path.join(cache, "crypto_fng.json"), 48)},
         {"name": "Банк, шинжээчийн дүгнэлт", "use": "Консенсус (гараар оруулсан)", "ok": bool(views),
-         "detail": f"{len(views)} дүгнэлт · {sum(1 for v in views if v.get('verified'))} нь анхны эх сурвалжаар баталгаажсан"
+         "detail": f"{len(views)} дүгнэлт · {sum(1 for v in views if v.get('verified') is not False)} нь анхны эх сурвалжаар баталгаажсан"
                    + (f" · хамгийн шинэ {newest}" if newest else ""), "updated": _mtime(os.path.join(root, "views", "bank_views.json"))},
         {"name": "Түүхэн тест (backtest)", "use": "Түүхэн магадлал, хүлээгдэх утга", "ok": created("calibration.json") is not None,
          "detail": "python -m fivers_bot backtest", "updated": created("calibration.json")},
         {"name": "Давуу тал хайх судалгаа", "use": "TP-ийн муруй, таамаглалын шалгалт", "ok": created("research_report.json") is not None,
          "detail": "python -m fivers_bot research", "updated": created("research_report.json")},
         {"name": "АНУ-ын Сангийн яам (өгөөжийн муруй)", "use": "2Y/10Y өгөөж, 2s10s — мэдээлэл (оноонд ороогүй)",
-         "ok": os.path.exists(os.path.join(cache, "us_treasury.parquet")),
          "detail": "home.treasury.gov · FRED DGS2/DGS10-ийн анхдагч эх сурвалж, түлхүүргүй",
-         "updated": _mtime(os.path.join(cache, "us_treasury.parquet"))},
+         **by_file(os.path.join(cache, "us_treasury.parquet"), 72)},
         {"name": "CBOE VIX", "use": "Эрсдэлийн хандлага — мэдээлэл (оноонд ороогүй)",
-         "ok": os.path.exists(os.path.join(cache, "vix.parquet")), "detail": "cdn.cboe.com · 1990 оноос",
-         "updated": _mtime(os.path.join(cache, "vix.parquet"))},
+         "detail": "cdn.cboe.com · 1990 оноос", **by_file(os.path.join(cache, "vix.parquet"), 72)},
         {"name": "CBOE GVZ (алтны опционы хэлбэлзэл)", "use": "Алтны опционы далд хэлбэлзэл — мэдээлэл (оноонд ороогүй)",
-         "ok": os.path.exists(os.path.join(cache, "gvz.parquet")), "detail": "cdn.cboe.com · GLD опционоос, 2009 оноос",
-         "updated": _mtime(os.path.join(cache, "gvz.parquet"))},
+         "detail": "cdn.cboe.com · GLD опционоос, 2009 оноос", **by_file(os.path.join(cache, "gvz.parquet"), 72)},
         {"name": "АНУ-ын бодит хүү (TIPS 10Y)", "use": "Алтны гол хүчин зүйл — мэдээлэл (оноонд ороогүй)",
-         "ok": os.path.exists(os.path.join(cache, "us_real_yield.parquet")), "detail": "home.treasury.gov · бодит өгөөжийн муруй, түлхүүргүй",
-         "updated": _mtime(os.path.join(cache, "us_real_yield.parquet"))},
+         "detail": "home.treasury.gov · бодит өгөөжийн муруй, түлхүүргүй",
+         **by_file(os.path.join(cache, "us_real_yield.parquet"), 72)},
         {"name": "Төв банкны RSS (Fed, ECB, BoE, BoJ)", "use": "FOMC мэдэгдлийн ялгаа, hawk-dove оноо — мэдээлэл",
-         "ok": os.path.exists(os.path.join(cache, "cbank_feeds.json")), "detail": "Албан ёсны RSS · python -m fivers_bot cbank",
-         "updated": _mtime(os.path.join(cache, "cbank_feeds.json"))},
-        {"name": "FXStreet RSS", "use": "Мэдээний гарчиг (зөвхөн гарчиг + холбоос)",
-         "ok": os.path.exists(os.path.join(cache, "cbank_feeds.json")), "detail": "fxstreet.com/rss/news",
-         "updated": _mtime(os.path.join(cache, "cbank_feeds.json"))},
+         "ok": bool(banks) and all(v.get("ok") for v in banks.values()), "detail": "Албан ёсны RSS · python -m fivers_bot cbank",
+         "updated": max((v.get("last_ok") or "" for v in banks.values()), default="") or None,
+         "_err": ", ".join(k for k, v in banks.items() if not v.get("ok"))},
+        {"name": "FXStreet RSS", "use": "Мэдээний гарчиг (зөвхөн гарчиг + холбоос)", "detail": "fxstreet.com/rss/news",
+         **by_status(cbank.NEWS[0])},
+        {"name": "Yahoo Finance мэдээ", "use": "Мэдээний гарчиг (зөвхөн гарчиг + холбоос)",
+         "detail": "Хайлт: " + ", ".join(cbank.YAHOO_QUERIES), **by_status(cbank.YAHOO)},
     ]
+    for r in rows:
+        late, err = r.pop("_late", False), r.pop("_err", None)
+        if late:
+            r["detail"] += " · ХУУЧИРСАН — сүүлийн үед шинэчлэгдсэнгүй"
+        if err:
+            r["detail"] += f" · татагдсангүй: {err}"
+    return rows
 
 
 # Самбараас өөрчилж болох тохиргоо: (хэсэг, түлхүүр) → (доод, дээд) эсвэл зөвшөөрөгдсөн утгууд
@@ -276,7 +303,7 @@ def macro_payload(root: str, force: bool = False) -> dict:
                                      "mt5_history": os.path.exists(econcal.HIST_FILE)}
     except Exception as e:  # noqa: BLE001
         out["surprise_index"], out["surprise_recent"] = {}, []
-        out["health"]["calendar"] = {"ok": False, "error": str(e)[:160]}
+        out["health"]["calendar"] = {"ok": False, "error": safe(e)}
     # ---- хүү, VIX
     try:
         mx, mmeta = macro.macro_series(root)
@@ -284,21 +311,22 @@ def macro_payload(root: str, force: bool = False) -> dict:
         out["us_rates"] = macro.us_rates_now(mx, now)
         out["y2_spreads"] = {p: macro.y2_spread(mx, p, now, pol) for p in MACRO_PAIRS}
         last = {c: _iso(mx[c].dropna().index.max()) for c in mx.columns} if mx is not None else {}
-        out["health"]["fred"] = {"ok": mx is not None, "sources": mmeta.get("sources", {}), "warnings": mmeta.get("warnings", []),
+        gone = mmeta.get("missing") or []
+        out["health"]["fred"] = {"ok": mx is not None and not gone and not mmeta.get("stale"), "missing": gone,
+                                 "sources": mmeta.get("sources", {}), "warnings": mmeta.get("warnings", []),
                                  "last": last, "key": bool(os.environ.get("FRED_API_KEY", "").strip())}
     except Exception as e:  # noqa: BLE001
         out["us_rates"], out["y2_spreads"] = {}, {}
-        out["health"]["fred"] = {"ok": False, "error": str(e)[:160]}
+        out["health"]["fred"] = {"ok": False, "error": safe(e)}
     out["fedwatch"] = macro.fedwatch()
     # ---- мэдээний сентимент
     try:
         ndf, nmeta = nlp_news.refresh(root)
         out["news_sentiment"] = nlp_news.aggregate(ndf, now)
         out["headlines"] = nlp_news.top_headlines(ndf, now)
-        out["health"]["news_nlp"] = {"ok": bool(len(ndf)), "scorer": nmeta.get("scorer"), "sources": nmeta.get("sources", {}),
-                                     "cached": nmeta.get("cached", False), "articles": int(len(ndf))}
+        out["health"]["news_nlp"] = nlp_news.health(ndf, nmeta, now)
     except Exception as e:  # noqa: BLE001
         out["news_sentiment"], out["headlines"] = {}, []
-        out["health"]["news_nlp"] = {"ok": False, "error": str(e)[:160]}
+        out["health"]["news_nlp"] = {"ok": False, "error": safe(e)}
     _MACRO_CACHE.update(t=_t.time(), data=out)
     return out

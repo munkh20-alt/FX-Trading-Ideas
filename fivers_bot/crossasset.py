@@ -72,17 +72,17 @@ def real_yield(root: str, max_age_h: float = 12) -> Optional[pd.Series]:
             old = None
     this = pd.Timestamp.now(tz="UTC").year
     first = REAL_START if old is None or old.empty else max(REAL_START, old.index[-1].year)
-    parts = [] if old is None else [old]
-    try:
-        for y in range(first, this + 1):
-            t = pd.read_csv(io.StringIO(um._get(REAL_URL.format(y=y))))
-            col = next(c for c in t.columns if c.strip().upper() == "10 YR")
-            s = pd.Series(pd.to_numeric(t[col], errors="coerce").to_numpy(),
-                          index=pd.to_datetime(t["Date"], format="%m/%d/%Y").dt.tz_localize("UTC"), name="ry10")
-            parts.append(s.dropna())
-    except Exception:  # noqa: BLE001
+
+    def one(y):
+        t = pd.read_csv(io.StringIO(um._get(REAL_URL.format(y=y))))
+        col = next(c for c in t.columns if c.strip().upper() == "10 YR")
+        return pd.Series(pd.to_numeric(t[col], errors="coerce").to_numpy(),
+                         index=pd.to_datetime(t["Date"], format="%m/%d/%Y").dt.tz_localize("UTC"), name="ry10").dropna()
+
+    got = um.by_year(range(first, this + 1), one)      # шинэ оны файл хараахан гараагүй байж болно
+    if got is None:
         return old
-    s = pd.concat(parts)
+    s = pd.concat(([] if old is None else [old]) + got)
     s = s[~s.index.duplicated(keep="last")].sort_index()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     s.to_frame().to_parquet(path + ".tmp")

@@ -41,6 +41,20 @@ def _cache(root: str, name: str) -> str:
     return os.path.join(root, "cache", name)
 
 
+def by_year(years, fetch) -> Optional[list]:
+    """Он бүрийн хүснэгт. Сүүлийн (шинэ) оны файл хараахан гараагүй/хоосон бол өмнөх онуудынхыг хаяхгүй буцаана —
+    эс бөгөөс 1-р сарын эхээр цуврал бүхэлдээ хөлддөг байв. Өөр он амжилтгүй бол None (цуврал тасархай болохоос сэргийлнэ)."""
+    years, out = list(years), []
+    for y in years:
+        try:
+            out.append(fetch(y))
+        except Exception:  # noqa: BLE001 — сүлжээ, 404, хоосон/өөрчлөгдсөн хүснэгт
+            if y == years[-1] and out:
+                break
+            return None
+    return out
+
+
 def treasury(root: str, max_age_h: float = 12) -> Optional[pd.DataFrame]:
     """Өдөр тутмын y2, y10 (%), индекс = огноо (UTC). Өмнөх онуудыг нэг удаа, одоогийн оныг өдөр бүр татна."""
     path = _cache(root, "us_treasury.parquet")
@@ -54,15 +68,17 @@ def treasury(root: str, max_age_h: float = 12) -> Optional[pd.DataFrame]:
             old = None
     this = pd.Timestamp.now(tz="UTC").year
     years = range(START_YEAR, this + 1) if old is None or old.empty else range(max(START_YEAR, old.index[-1].year), this + 1)
-    parts = [] if old is None else [old]
-    try:
-        for y in years:
-            t = pd.read_csv(io.StringIO(_get(UST_URL.format(y=y))))
-            t = t.rename(columns={"2 Yr": "y2", "10 Yr": "y10"})[["Date", "y2", "y10"]]
-            t.index = pd.to_datetime(t.pop("Date"), format="%m/%d/%Y").dt.tz_localize("UTC")
-            parts.append(t.astype(float))
-    except Exception:  # noqa: BLE001 — сүлжээгүй: хуучин кэш
+
+    def one(y):
+        t = pd.read_csv(io.StringIO(_get(UST_URL.format(y=y))))
+        t = t.rename(columns={"2 Yr": "y2", "10 Yr": "y10"})[["Date", "y2", "y10"]]
+        t.index = pd.to_datetime(t.pop("Date"), format="%m/%d/%Y").dt.tz_localize("UTC")
+        return t.astype(float)
+
+    got = by_year(years, one)
+    if got is None:              # сүлжээгүй: хуучин кэш
         return old
+    parts = ([] if old is None else [old]) + got
     df = pd.concat(parts)
     df = df[~df.index.duplicated(keep="last")].sort_index().dropna(how="all")
     os.makedirs(os.path.dirname(path), exist_ok=True)

@@ -1,0 +1,61 @@
+name: Tests
+
+# Код өөрчлөгдөх бүрт: (1) сүлжээгүй тест, (2) бодит эх сурвалжуудаар бүтэн ажиллуулж төлөвийг хэвлэнэ. Сайтад юу ч нийтлэхгүй.
+on:
+  push:
+    branches-ignore: [gh-pages]
+    paths: ["fivers_bot/**", "tests/**", ".github/**", "requirements.txt", "config.json"]
+  pull_request:
+    paths: ["fivers_bot/**", "tests/**", ".github/**", "requirements.txt", "config.json"]
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: pip install -q -r requirements.txt pytest
+      - run: python -m pytest -q tests
+
+  live:
+    # Мэдээлэл: гадны эх сурвалж түр унасан нь кодын алдаа биш тул тестийг унагаахгүй
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    env:
+      FXBOT_PUBLIC: "1"
+      FXBOT_PRICE_SOURCE: yahoo
+      PYTHONIOENCODING: utf-8
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - run: python -m fivers_bot ideas > build.log 2>&1 || echo "ideas exit $?"
+      - run: python -m fivers_bot.export_static site
+      - name: Source status
+        run: |
+          tail -n 25 build.log
+          python - <<'PY'
+          import json
+          m = json.load(open("site/api/macro.json"))
+          print(json.dumps(m["health"], ensure_ascii=False, indent=1))
+          for h in m["headlines"]:
+              print(h["time"][:16], h["source"], "|", h["title"][:100])
+          for r in json.load(open("site/api/sources.json")):
+              print("OK  " if r["ok"] else "FAIL", r["name"], "|", r["detail"][:160])
+          PY

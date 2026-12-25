@@ -93,11 +93,16 @@ def load(cache_dir: str) -> Dict[str, pd.DataFrame]:
             data[rep] = old
             continue
         first = max(year - 3, int(old.date.max().year)) if old is not None and len(old) else year - 3
-        frames, errs = ([old[old.date.dt.year < first]] if old is not None else []), []
+        frames, errs, got = ([old[old.date.dt.year < first]] if old is not None else []), [], 0
         for y in range(first, year + 1):
             try:
                 frames.append(normalize(_download(rep, y), rep))
+                got += 1
             except CotError as e:
+                # Шинэ оны файл CFTC дээр 1-р сарын эхний тайлан хүртэл байдаггүй (404): өмнөх оны шинэ мөрүүдийг
+                # хаяхгүй — эс бөгөөс COT шинэ жилээр хөлддөг байв
+                if y == year and got:
+                    continue
                 errs.append(str(e))
         if errs and old is not None:
             data[rep] = old
@@ -144,7 +149,10 @@ def _contract_signal(df: pd.DataFrame, code: Optional[str] = None, name: Optiona
     spec = sub.spec_net / sub.oi * 100
     sp = _pct_rank(spec)
     ip = _pct_rank(sub.inst_net / sub.oi * 100) if sub.inst_net.notna().any() else float("nan")
-    chg = float(spec.iloc[-1] - spec.iloc[-3])  # 2 долоо хоногийн өөрчлөлт, OI-ийн %
+    # 2 долоо хоногийн өөрчлөлт, OI-ийн %. Мөрөөр биш огноогоор: баярын үеэр CFTC-ийн тайлан ойр ойрхон огноотой байдаг
+    # (2026-12-14, 12-16, 12-21) тул «сүүлийн 3 дахь мөр» нь 7 хоногийн өмнөх байж болно. 12 хоног = Даваа/Лхагвын хазайлт.
+    past = spec[spec.index <= spec.index[-1] - pd.Timedelta(days=12)]
+    chg = float(spec.iloc[-1] - past.iloc[-1]) if len(past) else 0.0
     level = (sp - 50) / 50
     if ip == ip:  # not NaN
         level = 0.6 * level + 0.4 * (ip - 50) / 50
