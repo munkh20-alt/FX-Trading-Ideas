@@ -13,35 +13,6 @@
   },
   "views": [
     {
-      "source": "Nomura",
-      "published": "2026-11-09",
-      "instrument": "SP500",
-      "target": 7600.0,
-      "horizon": "2026-12-31",
-      "url": "https://www.nomura.co.jp/wealthstyle/article/0936/",
-      "note": "Үндсэн сценари: S&P 500 2026 эцэс 7,600 (8,000-аас бууруулсан), 2027-06 8,000, 2027 эцэс 8,300, 2028 эцэс 8,800; дээд 8,300 / доод 6,700. ES фючерс S&P 500-аас бага зэрэг зөрнө. Claude 2026-11-12-нд Nomura-гийн хуудаснаас шууд уншсан (datePublished)."
-    },
-    {
-      "source": "ING",
-      "published": "2026-11-10",
-      "instrument": "EURUSD",
-      "bias": "neutral",
-      "horizon": "4-5M",
-      "url": "https://fxstreet.com/news/eur-usd-range-bound-then-recovering-ing-202611100916",
-      "note": "ING (Chris Turner): ойрын 4–5 сард 1.10–1.15 мужид сул арилжаалагдана, 2-р улирлаас сэргэж 2027 оны эцэст 1.18. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
-      "verified": false,
-      "added_by": "Claude (WebSearch, 2026-11-15)"
-    },
-    {
-      "source": "Nomura",
-      "published": "2026-11-10",
-      "instrument": "JPN225",
-      "target": 62000.0,
-      "horizon": "2026-12-31",
-      "url": "https://www.nomura.co.jp/wealthstyle/article/0938/",
-      "note": "Үндсэн сценари: 2026 эцэс 62,000 (70,000-аас бууруулсан), 2027-06 65,000, 2027 эцэс 66,000, 2028 эцэс 72,000. Дээд 72,000 / доод сценари бий. Claude 2026-11-12-нд Nomura-гийн хуудаснаас шууд уншсан (datePublished)."
-    },
-    {
       "source": "BNP Paribas",
       "published": "2026-11-12",
       "instrument": "EURJPY",
@@ -388,28 +359,6 @@
       "note": "2027 эцэс 1.38 (12M 1.39); ойрын хугацаанд GBP хэт худалдан авсан тул зарж байна. Claude 2026-12-12-нд poundsterlinglive хуудаснаас шууд уншсан (datePublished)."
     },
     {
-      "source": "FXStreet",
-      "published": "2026-12-11",
-      "instrument": "EURUSD",
-      "bias": "bearish",
-      "horizon": "1W",
-      "url": "https://www.fxstreet.com/analysis/eur-usd-weekly-forecast-bears-seized-control-as-us-fed-hinted-at-more-hikes-202612111501",
-      "note": "EUR/USD Weekly: 2026 оны доод цэг ~1.0754; ECB-ийн хүү өсгөлт EUR-г аврахгүй, буурах чиглэл 2027 эхэнд үргэлжилнэ. вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false,
-      "kind": "analyst"
-    },
-    {
-      "source": "FXStreet",
-      "published": "2026-12-11",
-      "instrument": "GBPUSD",
-      "bias": "bearish",
-      "horizon": "1W",
-      "url": "https://fxstreet.com/news/gbp-usd-price-forecast-bears-flirt-with-12900-april-2025-low-ahead-of-uk-macro-data-202612110502",
-      "note": "GBP/USD Price Forecast: 2025 оны 4-р сараас хойш анх 1.2900-ээс доош. вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
-      "verified": false,
-      "kind": "analyst"
-    },
-    {
       "source": "Rabobank",
       "published": "2026-12-02",
       "instrument": "USDJPY",
@@ -551,6 +500,229 @@
       "horizon": "1W",
       "url": "https://www.fxstreet.com/analysis/gbp-usd-at-a-crossroads-can-sterling-recover-before-year-end-202612211013",
       "note": "GBP/USD 1.2775, буурах зорилт 1.2625-1.2553, эсэргүүцэл 1.2843-1.2891. WebSearch хураангуйгаас.",
+      "verified": false,
+      "kind": "analyst"
+    },
+    {
+      "source": "LBBW",
+      "published": "2026-11-17",
+      "instrument": "DAX40",
+      "target": 26500.0,
+      "horizon": "2027-06-30",
+      "url": "https://www.lbbw.de/konzern/research/2026/studien/20261117-lbbw-jahresausblick-2027_anq7f8jemn_m.pdf",
+      "note": "2027-06: 26,500, 2027-12: 27,500. LBBW Jahresausblick 2027 хүснэгт (өгөгдөл 2026-11-12-ны байдлаар; нийтэлсэн огноо URL-аас). WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "LBBW",
+      "published": "2026-11-17",
+      "instrument": "ESXEUR",
+      "target": 6200.0,
+      "horizon": "2027-06-30",
+      "url": "https://www.lbbw.de/konzern/research/2026/studien/20261117-lbbw-jahresausblick-2027_anq7f8jemn_m.pdf",
+      "note": "2027-06: 6,200, 2027-12: 6,400. LBBW Jahresausblick 2027 хүснэгт (өгөгдөл 2026-11-12-ны байдлаар; нийтэлсэн огноо URL-аас). WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "LBBW",
+      "published": "2026-11-17",
+      "instrument": "JPN225",
+      "target": 65000.0,
+      "horizon": "2027-06-30",
+      "url": "https://www.lbbw.de/konzern/research/2026/studien/20261117-lbbw-jahresausblick-2027_anq7f8jemn_m.pdf",
+      "note": "2027-06: 65,000, 2027-12: 67,000. LBBW Jahresausblick 2027 хүснэгт (өгөгдөл 2026-11-12-ны байдлаар; нийтэлсэн огноо URL-аас). WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "LBBW",
+      "published": "2026-11-17",
+      "instrument": "SP500",
+      "target": 7800.0,
+      "horizon": "2027-06-30",
+      "url": "https://www.lbbw.de/konzern/research/2026/studien/20261117-lbbw-jahresausblick-2027_anq7f8jemn_m.pdf",
+      "note": "2027-06: 7,800, 2027-12: 8,000. LBBW Jahresausblick 2027 хүснэгт (өгөгдөл 2026-11-12-ны байдлаар; нийтэлсэн огноо URL-аас). WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "LBBW",
+      "published": "2026-11-17",
+      "instrument": "XAUUSD",
+      "target": 4500.0,
+      "horizon": "2027-06-30",
+      "url": "https://www.lbbw.de/konzern/research/2026/studien/20261117-lbbw-jahresausblick-2027_anq7f8jemn_m.pdf",
+      "note": "2027-06: 4,500, 2027-12: 4,800. LBBW Jahresausblick 2027 хүснэгт (өгөгдөл 2026-11-12-ны байдлаар; нийтэлсэн огноо URL-аас). WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "LBBW",
+      "published": "2026-11-17",
+      "instrument": "EURUSD",
+      "target": 1.15,
+      "horizon": "2027-06-30",
+      "url": "https://www.lbbw.de/konzern/research/2026/studien/20261117-lbbw-jahresausblick-2027_anq7f8jemn_m.pdf",
+      "note": "2027-06: 1.15, 2027-12: 1.17. LBBW Jahresausblick 2027 хүснэгт (өгөгдөл 2026-11-12-ны байдлаар; нийтэлсэн огноо URL-аас). WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "LBBW",
+      "published": "2026-11-17",
+      "instrument": "EURGBP",
+      "target": 0.85,
+      "horizon": "2027-12-31",
+      "url": "https://www.lbbw.de/konzern/research/2026/studien/20261117-lbbw-jahresausblick-2027_anq7f8jemn_m.pdf",
+      "note": "2027-12: 0.85. LBBW Jahresausblick 2027 хүснэгт (өгөгдөл 2026-11-12-ны байдлаар; нийтэлсэн огноо URL-аас). WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "LBBW",
+      "published": "2026-11-17",
+      "instrument": "EURCHF",
+      "target": 0.95,
+      "horizon": "2027-12-31",
+      "url": "https://www.lbbw.de/konzern/research/2026/studien/20261117-lbbw-jahresausblick-2027_anq7f8jemn_m.pdf",
+      "note": "2027-12: 0.95. LBBW Jahresausblick 2027 хүснэгт (өгөгдөл 2026-11-12-ны байдлаар; нийтэлсэн огноо URL-аас). WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "Morgan Stanley",
+      "published": "2026-12-08",
+      "instrument": "EURCHF",
+      "target": 0.89,
+      "horizon": "2027-06-30",
+      "url": "https://www.exchangerates.org.uk/news/47928/2026-12-08-euro-to-swiss-franc-forecast-latest-bank-projections-for-2027.html",
+      "note": "2027 оны дунд гэхэд 0.89 руу буурна. WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "UBS",
+      "published": "2026-12-24",
+      "instrument": "EURUSD",
+      "target": 1.1,
+      "horizon": "2027-03-31",
+      "url": "https://www.exchangerates.org.uk/news/48046/2026-12-24-euro-to-dollar-end-of-year-forecasts-five-banks-and-their-2027-predictions.html",
+      "note": "2027-03: 1.10, 06: 1.12, 09: 1.14, 12: 1.16. Нийтлэлийн огноо. WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "UBS",
+      "published": "2026-12-20",
+      "instrument": "GBPUSD",
+      "target": 1.31,
+      "horizon": "2027-03-31",
+      "url": "https://www.exchangerates.org.uk/news/48015/2026-12-20-british-pound-forecast-ubs-cuts-gbp-usd-targets-but-1-31-recovery.html",
+      "note": "2027-03: 1.31 (өмнө 1.33), 06: 1.33, 09: 1.34. UBS хүснэгт 12-17. WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "Westpac",
+      "published": "2026-12-13",
+      "instrument": "EURUSD",
+      "target": 1.09,
+      "horizon": "2027-03-31",
+      "url": "https://www.exchangerates.org.uk/news/47962/2026-12-13-euro-to-dollar-forecast-westpac-cuts-end-2027-target-to-1-12.html",
+      "note": "2027-03: 1.09, 06: 1.10, 09: 1.11, 12: 1.12. WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "JPMorgan",
+      "published": "2026-12-15",
+      "instrument": "SP500",
+      "target": 7700.0,
+      "horizon": "2027-12-31",
+      "url": "https://www.bloomberg.com/news/articles/2026-12-15/jpmorgan-slashes-s-p-500-target-to-street-low-7-700-for-2027",
+      "note": "2027 оны эцэст 7,700 (өмнө 8,200). WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "Commerzbank",
+      "published": "2026-12-16",
+      "instrument": "XAGUSD",
+      "target": 50.0,
+      "horizon": "2027-12-31",
+      "url": "https://www.kitco.com/news/article/2026-12-16/gold-recover-4100-2027-silver-outperform-and-hit-50-commerzbank",
+      "note": "2027 оны эцэст 50. WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "Commerzbank",
+      "published": "2026-12-16",
+      "instrument": "XAUUSD",
+      "target": 4100.0,
+      "horizon": "2027-12-31",
+      "url": "https://www.kitco.com/news/article/2026-12-16/gold-recover-4100-2027-silver-outperform-and-hit-50-commerzbank",
+      "note": "2027 оны эцэст 4,100 (хэвээр). WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "UBS",
+      "published": "2026-12-16",
+      "instrument": "XAUUSD",
+      "target": 5000.0,
+      "horizon": "2027-12-31",
+      "url": "https://www.kitco.com/news/article/2026-12-16/ubs-forecast-sees-gold-back-above-5500oz-2027-if-ai-bet-fails-and-economy",
+      "note": "Үндсэн сценари 2027-12: 5,000; сценарийн муж 3,800–5,500. WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "Standard Chartered",
+      "published": "2026-12-04",
+      "instrument": "BTCUSD",
+      "target": 100000.0,
+      "horizon": "2027-12-31",
+      "url": "https://finance.yahoo.com/markets/crypto/articles/standard-chartered-halved-bitcoin-price-173316340.html",
+      "note": "2027 оны эцэст 100,000 (өмнө 200,000); 2026 оны эцэст 60,000. Огноо нь банкны тайлангийнх (12-04). WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "Citi",
+      "published": "2026-12-17",
+      "instrument": "BTCUSD",
+      "target": 72597.0,
+      "horizon": "12M",
+      "url": "https://www.investing.com/news/stock-market-news/crypto-etfs-could-struggle-for-inflows-in-2027-as-encryption-risks-loom-citi-says-5094491",
+      "note": "12M үндсэн сценари 72,597. Огноо нь банкны тайлангийнх (12-17), Reuters/Investing.com. WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "Citi",
+      "published": "2026-12-17",
+      "instrument": "ETHUSD",
+      "target": 2453.0,
+      "horizon": "12M",
+      "url": "https://www.investing.com/news/stock-market-news/crypto-etfs-could-struggle-for-inflows-in-2027-as-encryption-risks-loom-citi-says-5094491",
+      "note": "12M үндсэн сценари 2,453. Огноо нь банкны тайлангийнх (12-17), Reuters/Investing.com. WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false
+    },
+    {
+      "source": "FXStreet",
+      "published": "2026-12-24",
+      "instrument": "GBPUSD",
+      "bias": "bearish",
+      "horizon": "1W",
+      "url": "https://www.fxstreet.com/news/gbp-usd-price-forecast-moves-higher-in-a-familiar-range-below-12800-202612240445",
+      "note": "1.2800-аас доош bearish consolidation; эсэргүүцэл 1.2809, дэмжлэг 1.2700. WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false,
+      "kind": "analyst"
+    },
+    {
+      "source": "FXStreet",
+      "published": "2026-12-24",
+      "instrument": "GBPJPY",
+      "bias": "bearish",
+      "horizon": "1W",
+      "url": "https://www.fxstreet.com/news/gbp-jpy-price-forecast-descending-channel-keeps-upside-limited-202612241206",
+      "note": "Буурах суваг, RSI ~41, MACD сөрөг; дэмжлэг 205.43, эсэргүүцэл 207.00/208.07. WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
+      "verified": false,
+      "kind": "analyst"
+    },
+    {
+      "source": "FXStreet",
+      "published": "2026-12-22",
+      "instrument": "USDJPY",
+      "bias": "bullish",
+      "horizon": "1W",
+      "url": "https://www.fxstreet.com/news/usd-jpy-price-forecast-decisive-break-above-16227-is-needed-for-fresh-upside-202612220730",
+      "note": "Ойрын хандлага өсөх, 20 өдрийн EMA 160.99-ээс дээш; эсэргүүцэл 162.27. Интервенцийн эрсдэлтэй. WebSearch хураангуйгаас, хуудсыг шууд уншаагүй (Claude 2026-12-26).",
       "verified": false,
       "kind": "analyst"
     }
