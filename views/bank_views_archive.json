@@ -482,6 +482,62 @@
       "note": "End-2026 алтны прогнозоо 4,650-аас 4,150 болгож бууруулсан (Пүрэв, 11-05); Fed илүү хатуу. Kitco-гийн 11-06-ны нийтлэлтэй тааруулсан; вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
       "verified": false,
       "archived_on": "2026-12-23"
+    },
+    {
+      "source": "Nomura",
+      "published": "2026-11-09",
+      "instrument": "SP500",
+      "target": 7600.0,
+      "horizon": "2026-12-31",
+      "url": "https://www.nomura.co.jp/wealthstyle/article/0936/",
+      "note": "Үндсэн сценари: S&P 500 2026 эцэс 7,600 (8,000-аас бууруулсан), 2027-06 8,000, 2027 эцэс 8,300, 2028 эцэс 8,800; дээд 8,300 / доод 6,700. ES фючерс S&P 500-аас бага зэрэг зөрнө. Claude 2026-11-12-нд Nomura-гийн хуудаснаас шууд уншсан (datePublished).",
+      "archived_on": "2026-12-26"
+    },
+    {
+      "source": "ING",
+      "published": "2026-11-10",
+      "instrument": "EURUSD",
+      "bias": "neutral",
+      "horizon": "4-5M",
+      "url": "https://fxstreet.com/news/eur-usd-range-bound-then-recovering-ing-202611100916",
+      "note": "ING (Chris Turner): ойрын 4–5 сард 1.10–1.15 мужид сул арилжаалагдана, 2-р улирлаас сэргэж 2027 оны эцэст 1.18. Хайлтын үр дүнгийн хураангуйгаас; анхны тайлангаар шалгаагүй.",
+      "verified": false,
+      "added_by": "Claude (WebSearch, 2026-11-15)",
+      "archived_on": "2026-12-26"
+    },
+    {
+      "source": "Nomura",
+      "published": "2026-11-10",
+      "instrument": "JPN225",
+      "target": 62000.0,
+      "horizon": "2026-12-31",
+      "url": "https://www.nomura.co.jp/wealthstyle/article/0938/",
+      "note": "Үндсэн сценари: 2026 эцэс 62,000 (70,000-аас бууруулсан), 2027-06 65,000, 2027 эцэс 66,000, 2028 эцэс 72,000. Дээд 72,000 / доод сценари бий. Claude 2026-11-12-нд Nomura-гийн хуудаснаас шууд уншсан (datePublished).",
+      "archived_on": "2026-12-26"
+    },
+    {
+      "source": "FXStreet",
+      "published": "2026-12-11",
+      "instrument": "EURUSD",
+      "bias": "bearish",
+      "horizon": "1W",
+      "url": "https://www.fxstreet.com/analysis/eur-usd-weekly-forecast-bears-seized-control-as-us-fed-hinted-at-more-hikes-202612111501",
+      "note": "EUR/USD Weekly: 2026 оны доод цэг ~1.0754; ECB-ийн хүү өсгөлт EUR-г аврахгүй, буурах чиглэл 2027 эхэнд үргэлжилнэ. вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false,
+      "kind": "analyst",
+      "archived_on": "2026-12-26"
+    },
+    {
+      "source": "FXStreet",
+      "published": "2026-12-11",
+      "instrument": "GBPUSD",
+      "bias": "bearish",
+      "horizon": "1W",
+      "url": "https://fxstreet.com/news/gbp-usd-price-forecast-bears-flirt-with-12900-april-2025-low-ahead-of-uk-macro-data-202612110502",
+      "note": "GBP/USD Price Forecast: 2025 оны 4-р сараас хойш анх 1.2900-ээс доош. вэб хайлтын хураангуй, хуудсыг шалгаагүй.",
+      "verified": false,
+      "kind": "analyst",
+      "archived_on": "2026-12-26"
     }
   ]
 }
