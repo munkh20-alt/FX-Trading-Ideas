@@ -206,7 +206,8 @@ def allocate(ideas: List[Idea], cfg: dict, inst_by_symbol: dict, rates: Dict[str
             cap = float(inst["max_lot"])
         if lots > cap:
             lots = cap
-            i.warnings.append(f"Лотыг дээд хязгаар ({cap:g} лот)-аар хязгаарлав{"" if inst.get("max_lot") else " — Contract size-аа шалгана уу"}")
+            hint = "" if inst.get("max_lot") else " — Contract size-аа шалгана уу"
+            i.warnings.append(f"Лотыг дээд хязгаар ({cap:g} лот)-аар хязгаарлав{hint}")
         if lots < min_lot:
             i.risk_pct, i.risk_usd = 0.0, 0.0
             i.warnings.append(f"Хамгийн бага лот ({min_lot}) ч эрсдэлийн хязгаараас давна — алгас")

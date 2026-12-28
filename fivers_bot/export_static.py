@@ -20,6 +20,7 @@ from . import web
 MAX_REPORTS = 24          # сүүлийн тайлангууд (сонгох жагсаалтад)
 KEEP_REPORTS = 48         # reports/ хавтсанд үлдээх (кэш хэт томрохгүй)
 AUTO_MIN = int(os.environ.get("FXBOT_AUTO_MIN", "60"))
+STALE_MIN = 150           # тайлан үүнээс хуучин бол самбарт улаанаар анхааруулна (цаг тутмын 2 ажиллагаа алгассан)
 
 SHIM = """<script>
 window.FXBOT_STATIC = true;
@@ -118,15 +119,17 @@ def export(out: str) -> dict:
                 save("report.json", body)
         section("reports", reports)
         now = datetime.now(timezone.utc)
-        src = None                         # сүүлийн тайлангийн үнийн эх сурвалж (MT5 / Yahoo) — самбарын тайлбарт
+        src = report_at = None             # сүүлийн тайлангийн үнийн эх сурвалж (MT5 / Yahoo) ба цаг — самбарын тайлбарт
         if names:
             try:
                 with open(os.path.join(web.REPORTS, names[0]), encoding="utf-8") as fh:
-                    src = (json.load(fh).get("summary") or {}).get("price_source")
+                    rep = json.load(fh)
+                src, report_at = (rep.get("summary") or {}).get("price_source"), rep.get("created_utc")
             except (OSError, ValueError):
-                src = None
+                src = report_at = None
         save("mode.json", json.dumps({"public": True, "static": True, "cooldown_min": 0, "auto_min": AUTO_MIN,
                                       "next_run_at": None, "exported_at": now.isoformat(),
+                                      "report_at": report_at, "stale_after_min": STALE_MIN,
                                       "price_source": src}).encode())
         save("status.json", json.dumps({"running": False, "kind": None, "log": "", "code": None}).encode())
         for ep in ("live", "performance", "views", "sources", "directory", "cbank", "macro"):

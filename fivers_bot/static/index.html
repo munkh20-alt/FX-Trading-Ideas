@@ -544,7 +544,7 @@ function renderHero() {
   const el = $("#herometa"); if (!el) return;
   const s = REP ? REP.summary : null, chips = [];
   if (WSOK) chips.push(`<span class="hchip live">Шууд холболт</span>`);
-  else if (MODE.static) chips.push(`<span class="hchip">Цаг тутам шинэчлэгдэнэ</span>`);
+  else if (MODE.static) chips.push(`<span class="hchip">Автомат шинэчлэл</span>`);
   if (REP) chips.push(`<span class="hchip">Тайлан ${esc(fmtDT(new Date(REP.created_utc)))}</span>`);
   if (s && s.universe) chips.push(`<span class="hchip">${s.universe} хэрэгсэл · ${REP.ideas.filter(i => i.lots > 0).length}/${REP.ideas.length} арилжаалах</span>`);
   el.innerHTML = chips.join("");
@@ -1577,8 +1577,8 @@ async function loadCbank() {
   $("#cbitems").innerHTML = (f.items || []).slice(0, 30).map(it => `<div class="row" style="display:flex;gap:8px;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--line)">
       <span><b>${esc(it.bank)}</b> <span class="meta">${esc(it.kind)} · ${esc((it.time || "").slice(0, 10))}</span><br><a href="${safeUrl(it.link)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a></span><span style="white-space:nowrap">${hdChip(it.hd)}</span></div>`).join("")
     || `<div class="empty">Мэдээ алга.</div>`;
-  $("#cbnews").innerHTML = (f.news || []).slice(0, 30).map(n => `<div style="padding:5px 0;border-bottom:1px dashed var(--line)"><span class="meta">${esc((n.time || "").slice(11, 16))} UTC ${(n.ccys || []).map(c => `<span class="chip">${esc(c)}</span>`).join(" ")}</span><br><a href="${safeUrl(n.link)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a></div>`).join("")
-    + `<div class="sub" style="margin-top:6px">Эх сурвалж: ${esc(f.news_source || "")} RSS — зөвхөн гарчиг ба холбоос.${(f.errors || []).length ? " Алдаа: " + esc(f.errors.join("; ")) : ""}</div>`;
+  $("#cbnews").innerHTML = (f.news || []).slice(0, 30).map(n => `<div style="padding:5px 0;border-bottom:1px dashed var(--line)"><span class="meta">${esc(fmtTs(n.time))}${n.source ? " · " + esc(n.publisher || n.source) : ""} ${(n.ccys || []).map(c => `<span class="chip">${esc(c)}</span>`).join(" ")}</span><br><a href="${safeUrl(n.link)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a></div>`).join("")
+    + `<div class="sub" style="margin-top:6px">Эх сурвалж: ${esc(f.news_source || "")} — зөвхөн гарчиг ба холбоос.${(f.errors || []).length ? " Алдаа: " + esc(f.errors.join("; ")) : ""}</div>`;
 }
 const fmtTs = v => v ? new Date(v).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"}) : "—";
 const sg2 = v => v == null ? "—" : (v > 0 ? "+" : "") + Number(v).toFixed(2);
@@ -1620,11 +1620,11 @@ function renderHealth() {
   const h = (MACRO || {}).health || {}, t = $("#healthtable"); if (!t) return;
   const dot = ok => ok ? `<span class="pos">●</span>` : `<span class="neg">●</span>`;
   const c = h.calendar || {}, f = h.fred || {}, n = h.news_nlp || {};
-  const srcs = o => Object.entries(o || {}).map(([k, v]) => typeof v === "string" ? `${k}: ${v}` : `${k}: ${v.ok ? "OK" + (v.n != null ? " (" + v.n + ")" : "") : (v.skipped ? "түлхүүргүй" : "амжилтгүй")}`).join(" · ");
+  const srcs = o => Object.entries(o || {}).map(([k, v]) => typeof v === "string" ? `${k}: ${v}` : `${k}: ${v.ok ? "OK" + (v.n != null ? " (" + v.n + ")" : "") : (v.skipped ? "түлхүүргүй" : "амжилтгүй" + (v.last_ok ? ", сүүлд " + fmtTs(v.last_ok) : ""))}`).join(" · ");
   t.innerHTML = `<tr><th></th><th>Эх сурвалж</th><th>Төлөв</th></tr>
-    <tr><td>${dot(f.ok)}</td><td><b>FRED / ECB</b> (хүү, бодит хүү, VIX)</td><td class="meta">${esc(srcs(f.sources))}${(f.warnings || []).length ? " · анхааруулга: " + esc(f.warnings.join("; ")) : ""}${f.error ? esc(f.error) : ""}</td></tr>
+    <tr><td>${dot(f.ok)}</td><td><b>FRED / ECB</b> (хүү, бодит хүү, VIX)</td><td class="meta">${esc(srcs(f.sources))}${(f.missing || []).length ? " · ДУТУУ: " + esc(f.missing.join(", ")) : ""}${(f.warnings || []).length ? " · анхааруулга: " + esc(f.warnings.join("; ")) : ""}${f.error ? esc(f.error) : ""}</td></tr>
     <tr><td>${dot(c.ok && c.has_actual)}</td><td><b>Эдийн засгийн календарь</b> (бодит утга)</td><td class="meta">${c.error ? esc(c.error) : `архив ${c.archive_rows} мэдээ, Tier-1 ${c.tier1_scored} · has_actual: ${c.has_actual ? "тийм" : "үгүй (72 цагт бодит утга алга)"} · сүүлийн бодит утга ${esc(fmtTs(c.last_actual))} · MT5 түүх: ${c.mt5_history ? "байна" : "алга"}`}</td></tr>
-    <tr><td>${dot(n.ok)}</td><td><b>Мэдээний NLP</b> (${esc(n.scorer || "—")})</td><td class="meta">${n.error ? esc(n.error) : `${n.articles} гарчиг · ${esc(srcs(n.sources))}${n.cached ? " · кэш" : ""}`}</td></tr>`;
+    <tr><td>${dot(n.ok)}</td><td><b>Мэдээний NLP</b> (${esc(n.scorer || "—")})</td><td class="meta">${n.error ? esc(n.error) : `${n.articles} гарчиг${n.newest ? ", хамгийн шинэ " + esc(fmtTs(n.newest)) : ""} · ${esc(srcs(n.sources))}${n.cached ? " · кэш" : ""}`}</td></tr>`;
 }
 async function loadSources() {
   loadMacro();
@@ -1673,8 +1673,12 @@ $("#setform").onsubmit = async e => {
     const pnote = ps === "MT5 (брокер)" ? "Үнэ: 5ers-ийн MT5 (брокерын үнэ)."
       : /^MT5/.test(ps) ? "Үнэ: ихэнх нь 5ers-ийн MT5, зарим нь Yahoo Finance (карт бүр эх сурвалжаа харуулна)."
       : "Үнэ: Yahoo Finance (брокерын үнээс зөрнө).";
-    $("#pubnote").innerHTML = MODE.static ? `<b>Нийтийн шинжилгээний самбар.</b> Санаанууд ${MODE.auto_min} минут орчим тутам автоматаар шинэчлэгдэнэ
-      (сүүлд: ${esc(fmtDT(MODE.exported_at ? new Date(MODE.exported_at) : null))}). Лот, эрсдэлийг $100,000-ын жишээ дансаар тооцсон. ${pnote}
+    // «Сүүлд шинэчлэгдсэн» нь хуудсыг экспортолсон биш, САНААГ тооцсон цаг; хоцорсон бол нуухгүй улаанаар бичнэ
+    const upd = MODE.report_at || MODE.exported_at, ageMin = upd ? (Date.now() - new Date(upd).getTime()) / 60000 : null;
+    const late = ageMin != null && ageMin > (MODE.stale_after_min || 150)
+      ? ` <b class="neg">Анхаар: санаанууд ${ageMin < 2880 ? Math.round(ageMin / 60) + " цагийн" : Math.round(ageMin / 1440) + " өдрийн"} өмнөх үнээр тооцогдсон (амралт, баяр эсвэл шинэчлэл хоцорсон).</b>` : "";
+    $("#pubnote").innerHTML = MODE.static ? `<b>Нийтийн шинжилгээний самбар.</b> Цагт нэг удаа шинэчлэхээр товлосон (хоцорч болно).
+      Санааг сүүлд тооцсон: ${esc(fmtDT(upd ? new Date(upd) : null))}.${late} Лот, эрсдэлийг $100,000-ын жишээ дансаар тооцсон. ${pnote}
       <b>Энэ нь санхүүгийн зөвлөгөө биш</b> — түүхэн тестээр эдгээр санаа зардлын дараа эерэг үр дүн өгөөгүй.` : `<b>Нийтийн шинжилгээний самбар.</b> Санаанууд ${MODE.auto_min} минут тутам автоматаар шинэчлэгдэнэ; хэн ч «Шинэ санаа гаргах» дарж болох ч ${MODE.cooldown_min} минутад нэг удаа.
       Лот, эрсдэлийг $100,000-ын жишээ дансаар тооцсон. Үнэ: Yahoo Finance (брокерын үнээс зөрнө). <b>Энэ нь санхүүгийн зөвлөгөө биш</b> — түүхэн тестээр эдгээр санаа зардлын дараа эерэг үр дүн өгөөгүй.`;
     if (!MODE.static) { setInterval(cooldownTick, 15000); cooldownTick(); }

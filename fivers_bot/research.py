@@ -882,8 +882,10 @@ def print_report(rep: dict) -> None:
         b = rep["baseline"][r]
         print(f"  {RULE_MN[r]:<38}{f(b['all']):>8}{f(b['train']):>9}{f(b['valid']):>8}{f(b['test']):>9}"
               f"{100 * b['all']['win']:>7.1f}%{b['all']['n']:>8,}")
+    cost_txt = "бодит зардал хассан" if ci.get("mode") == "mt5" else f"зардал {rep['cost_r']}R хассан"
     print(f"\nШалгасан таамаглал: {rep['hypotheses_tested']}   сургалтад тэнцсэн: {rep['passed_train']}   "
-          f"баталгаажуулалтад батлагдсан: {rep['passed_valid']}   шалгалтад тогтвортой ({'бодит зардал хассан' if ci.get('mode') == 'mt5' else f"зардал {rep['cost_r']}R хассан"}, >{rep.get('z_required', 2)} SE): {rep['robust_on_test']}")
+          f"баталгаажуулалтад батлагдсан: {rep['passed_valid']}   шалгалтад тогтвортой ({cost_txt}, "
+          f">{rep.get('z_required', 2)} SE): {rep['robust_on_test']}")
     print(f"\n  {'Шүүлтүүр':<46}{'Дүрэм':<8}{'сургалт':>9}{'n':>6}{'батал.':>8}{'n':>6}{'шалгалт':>9}{'±SE':>7}{'n':>6}")
     for p in rep["picked"][:40]:
         mark = "✓" if p in rep["robust"] else ("·" if p["confirmed"] else "✗")

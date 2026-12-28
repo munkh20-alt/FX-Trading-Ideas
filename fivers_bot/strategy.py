@@ -317,8 +317,8 @@ def _build(symbol, ticker, kind, cand, D, H, t_d1, t_h4, slope) -> Optional[Idea
     tp_note = None
     if setup == "MEAN_REVERSION":
         tp1 = float(h.bb_mid)
-        tp2 = entry + side * 2.5 * dist
         rr = abs(tp1 - entry) / dist
+        tp2 = entry + side * max(2.5, rr + 1.0) * dist      # TP2 нь TP1-ээс үргэлж хол (дундаж шугам 2.5R-ээс хол байж болно)
     else:
         if room >= 2.6 * dist:
             rr = 2.5

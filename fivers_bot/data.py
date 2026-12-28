@@ -476,6 +476,46 @@ def weekend_hours(start, end) -> float:
     return tot
 
 
+CASH_INDICES = {"UK100", "DAX40", "ESXEUR", "F40EUR", "ASXAUD", "HSIHKD"}     # Yahoo-д бирж нээлттэй цагт л үнэтэй
+
+
+def holidays(symbol: str, kind: str, year: int) -> set:
+    """Тухайн оны гол баярын өдрүүд (огноо). Зөвхөн ХУУЧИРСАН үнийг «алдаа» уу «баяр» уу гэж ялгахад хэрэглэнэ."""
+    if kind == "crypto":
+        return set()
+    from pandas.tseries.offsets import Easter
+    easter = pd.Timestamp(year, 1, 1) + Easter()
+    cash = symbol in CASH_INDICES
+    out = {pd.Timestamp(year, 1, 1), pd.Timestamp(year, 12, 25)}
+    if kind != "forex":
+        out.add(easter - pd.Timedelta(days=2))                      # Их баасан
+    if cash:
+        out |= {easter + pd.Timedelta(days=1), pd.Timestamp(year, 12, 26)}
+        for d in sorted(out):                                       # амралтын өдөрт таарвал дараагийн ажлын өдөр
+            if d.weekday() >= 5:
+                s = d
+                while s.weekday() >= 5 or s in out:
+                    s += pd.Timedelta(days=1)
+                out.add(s)
+        if symbol in ("DAX40", "ESXEUR"):
+            out |= {pd.Timestamp(year, 12, 24), pd.Timestamp(year, 12, 31)}
+    return {d.date() for d in out}
+
+
+def holiday_hours(symbol: str, kind: str, start, end) -> float:
+    """[start, end] хооронд ажлын өдөрт таарсан баярын цаг (амралтын цагтай давхцуулахгүй)."""
+    start, end = to_utc(start), to_utc(end)
+    tot, d = 0.0, start.normalize()
+    while d <= end + pd.Timedelta(hours=6):
+        if d.weekday() < 5 and d.date() in holidays(symbol, kind, d.year):
+            stop = d + pd.Timedelta(hours=21 if d.weekday() == 4 else 24)
+            # Зул сарын өмнөх өдөр металл, АНУ-ын фючерс ~18:00 UTC-д эрт хаагддаг
+            early = 6 if (d.month, d.day) == (12, 25) and kind != "forex" and d.weekday() > 0 else 0
+            tot += max(0.0, (min(end, stop) - max(start, d - pd.Timedelta(hours=early))).total_seconds() / 3600)
+        d += pd.Timedelta(days=1)
+    return tot
+
+
 def market_closed(symbol: str, kind: str, now=None, last=None, limit=None) -> Optional[str]:
     """Хэрэгслийн зах зээл одоо хаалттай эсэх (шалтгааны текст) эсвэл None (нээлттэй / тодорхойгүй).
     MT5: тухайн символын сүүлийн tick 1 цагаас хуучин, харин лавлах символ (EURUSD, ажлын бус өдөр BTCUSD) шинэ байвал
@@ -508,7 +548,11 @@ def market_closed(symbol: str, kind: str, now=None, last=None, limit=None) -> Op
     # (жишээ нь Даваа өглөө Европын индекс 07:00 UTC-ээс өмнө)
     if mt5 is None and last is not None and limit is not None and kind != "crypto":
         last = to_utc(last)
-        if (now - last).total_seconds() / 3600 - weekend_hours(last, now) <= limit:
+        open_h = (now - last).total_seconds() / 3600 - weekend_hours(last, now)
+        hol = holiday_hours(symbol, kind, last, now)
+        if hol and open_h > limit >= open_h - hol:
+            return f"баярын өдөр — зах зээл хаалттай (сүүлийн лаа {last:%m-%d %H:%M} UTC)"
+        if open_h <= limit:
             return f"амралтын дараа зах зээл хараахан нээгдээгүй (сүүлийн лаа {last:%m-%d %H:%M} UTC)"
     return None
 
