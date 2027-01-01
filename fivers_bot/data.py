@@ -138,19 +138,6 @@ def _fetch(ticker: str, **kw) -> pd.DataFrame:
             return df
         if _MT5["source"] == "mt5" and ticker in _MT5["map"]:
             raise DataError(f"{ticker}: MT5-аас өгөгдөл авч чадсангүй (терминал нээлттэй, нэвтэрсэн эсэхээ шалгана уу)")
-    if long_mode() and kw.get("period") in ("5y", "730d"):
-        # MT5 байхгүй/богино бол түлхүүртэй нэмэлт эх сурвалж (OANDA, Twelve Data) — data_providers.py
-        from . import data_providers as dp
-        if sym and dp.available():
-            try:
-                df, prov = dp.history(sym, _MT5.get("kind", {}).get(sym, "forex"), kw.get("interval", "1h"), LONG_START)
-                if len(df):
-                    LAST_SOURCE[ticker] = prov
-                    return df
-            except dp.ProviderUnavailable as e:
-                raise DataError(f"{ticker}: урт түүх MT5-аас ч, нэмэлт эх сурвалжаас ч олдсонгүй ({e})") from e
-        raise DataError(f"{ticker}: урт түүх зөвхөн MT5-аас (Yahoo-д H1 нь 2 жил л байдаг; OANDA_API_KEY эсвэл "
-                        "TWELVEDATA_API_KEY тохируулбал тэдгээрээс татна)")
     LAST_SOURCE[ticker] = "yahoo"
     if "/" not in ticker:
         return _history(ticker, **kw)
@@ -203,23 +190,6 @@ _MT5_LOCK = threading.RLock()
 _MT5 = {"cfg": False, "source": "yahoo", "map": {}, "mod": None, "dead": False, "offset": None, "ny": False}
 LAST_SOURCE = {}          # тикер → "mt5" | "yahoo" (сүүлд аль эх сурвалжаас ирсэн)
 _BARS = {("1d", "5y"): 1300, ("1h", "180d"): 4320, ("1h", "730d"): 17520}
-# Урт түүхийн горим (backtest/research --long): тестийн дуудлагууд (5y / 730d) LONG_START-аас хойшх түүхийг авна.
-# Эхний удаа MT5-аас татаж cache/history_long/{символ}_{1h|1d}.parquet-д хадгална (≈1–2 MB/символ), дараа нь
-# хадгалсныг + терминалын сүүлийн лааг нийлүүлнэ. АНХААР: терминал хуучин түүхийг M1-ээр (.hcc) татдаг —
-# 46 символ × 15 жил ≈ 10 GB диск эзэлнэ; экспортын дараа хуучин онуудын .hcc-г устгаж болно (терминал дахин татна).
-LONG_START = "2010-01-01"
-LONG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cache", "history_long")
-
-
-def long_mode() -> bool:
-    return os.environ.get("FXBOT_HISTORY", "").lower() == "long"
-
-
-def history_tag() -> str:
-    """Урт түүхийн горимд тайлан/кэшийн файлын нэрийн дагавар — ботын үндсэн тохиргоог (calibration.json) дарахгүй."""
-    return "_long" if long_mode() else ""
-
-
 _CFG_LOCK = threading.Lock()
 
 
@@ -242,7 +212,6 @@ def _mt5_config_once():
         every = cfg["instruments"] + cfg.get("excluded_instruments", [])
         _MT5["map"] = {i["ticker"]: i["symbol"] for i in every}
         _MT5["map"].update({f"{i['symbol']}=X": i["symbol"] for i in every if i["type"] == "forex"})
-        _MT5["kind"] = {i["symbol"]: i["type"] for i in every}
     except Exception:  # noqa: BLE001
         pass
     _MT5["source"] = os.environ.get("FXBOT_PRICE_SOURCE", src).lower()
@@ -342,32 +311,6 @@ def _server_to_utc(idx: pd.DatetimeIndex) -> pd.DatetimeIndex:
     return (idx - pd.Timedelta(hours=_MT5["offset"])).tz_localize("UTC")
 
 
-def _mt5_long(symbol: str, interval: str, period: str):
-    """Урт түүх = хадгалсан хуулбар (LONG_START-аас) ∪ терминалын ердийн (period) лаа. Боломжгүй бол None."""
-    path = os.path.join(LONG_DIR, f"{symbol}_{interval}.parquet")
-    snap = None
-    if os.path.exists(path):
-        try:
-            snap = pd.read_parquet(path)
-        except Exception:  # noqa: BLE001 — эвдэрсэн → дахин татна
-            snap = None
-    if snap is None:
-        snap = _mt5_history(symbol, interval=interval, start=LONG_START, _range=True)
-        if snap is None:
-            return None
-        os.makedirs(LONG_DIR, exist_ok=True)
-        snap.to_parquet(path + ".tmp")
-        os.replace(path + ".tmp", path)
-    # Хуулбараас хойшх лааг л авна — хуучин онуудын M1 түүхийг терминалд дахин татуулахгүй
-    recent = _mt5_history(symbol, interval=interval, start=snap.index[-1] - pd.Timedelta(days=3), _short=True)
-    if recent is not None:     # терминалын кэш эвдэрсэн үед хуучин (хуулбараас өмнөх) лаа холилдож болно → хасна
-        recent = recent[recent.index >= snap.index[-1] - pd.Timedelta(days=10)]
-    if recent is None or recent.empty:
-        return snap
-    out = pd.concat([snap[snap.index < recent.index[0]], recent])
-    return out[~out.index.duplicated(keep="last")].sort_index()
-
-
 SYNC_WAIT_S = 4.0         # терминал символын түүхийг шинэчлэхийг хүлээх дээд хугацаа
 SYNC_POLL_S = 0.25
 SYNC_LAG_S = 2 * 3600     # сүүлийн tick нь сүүлийн лааны төгсгөлөөс үүнээс их хойно бол түүх хоцорсон гэж үзнэ
@@ -409,8 +352,6 @@ def _await_sync(mt5, symbol: str, tf, n: int, rates):
 
 def _mt5_history(symbol: str, **kw):
     """MT5-аас OHLC (bid үнэ). Боломжгүй бол None → дуудагч Yahoo руу шилжинэ."""
-    if long_mode() and kw.get("period") in ("5y", "730d") and not kw.get("_short"):
-        return _mt5_long(symbol, kw["interval"], kw["period"])
     with _MT5_LOCK:
         mt5 = _mt5_connect()
         if mt5 is None:
@@ -420,30 +361,19 @@ def _mt5_history(symbol: str, **kw):
             return None
         mt5.symbol_select(symbol, True)
         by_start = kw.get("start") is not None
-        if kw.get("_range"):           # тогтсон огнооноос өнөөдөр хүртэл (урт түүхийн экспорт)
-            # Нэг дуудлага «Max bars»-аас (100000) их лаа авч чадахгүй («Invalid params») — он оноор нь авна
-            from datetime import datetime as _dt
-            chunks = []
-            for y in range(int(kw["start"][:4]), _dt.now().year + 1):
-                r = mt5.copy_rates_range(symbol, tf, _dt(y, 1, 1), _dt(y + 1, 1, 1))
-                if r is not None and len(r):
-                    chunks.append(r)
-            rates = np.concatenate(chunks) if chunks else None
-            n = 0
-        elif by_start:
+        if by_start:
             st = to_utc(kw["start"])
             hours = (pd.Timestamp.now(tz="UTC") - st).total_seconds() / 3600
             n = int(max(48, hours + 72)) if kw["interval"] == "1h" else int(max(5, hours / 24 + 5))
         else:
             n = _BARS.get((kw.get("interval"), kw.get("period")), 2000)
-        if not kw.get("_range"):
-            rates = None
+        rates = None
         while n >= (5 if by_start else 300):
             rates = mt5.copy_rates_from_pos(symbol, tf, 0, n)
             if rates is not None and len(rates):
                 break
             n //= 2            # терминалд түүх дутуу бол багасгаж оролдоно
-        if not kw.get("_range") and rates is not None and len(rates):
+        if rates is not None and len(rates):
             rates = _await_sync(mt5, symbol, tf, n, rates)
     if rates is None or not len(rates):
         return None

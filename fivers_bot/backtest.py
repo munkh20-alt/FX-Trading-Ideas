@@ -223,13 +223,11 @@ def load_calibration(root: str):
 
 
 def main(root: str, cfg: dict, analyze_only: bool = False) -> int:
-    tag = dm.history_tag()
-    path = os.path.join(root, "cache", f"backtest_samples{tag}.csv")
+    path = os.path.join(root, "cache", "backtest_samples.csv")
     if analyze_only and os.path.exists(path):
         df = pd.read_csv(path)          # --analyze: хадгалсан түүврийг л дахин тооцно (хэрэгслийн жагсаалт өөрчлөгдсөн үед)
     else:
-        span = "MT5-ийн бүх (≈15 жил)" if tag else "2 жилийн"
-        print(f"{len(cfg['instruments'])} хэрэгслийн {span} H1 түүхээр тест хийж байна (хэдэн минут)...", flush=True)
+        print(f"{len(cfg['instruments'])} хэрэгслийн 2 жилийн H1 түүхээр тест хийж байна (хэдэн минут)...", flush=True)
         df = collect(cfg["instruments"], cfg.get("technical", {}).get("fetch_workers", 4))
         if df.empty:
             print("Өгөгдөл татагдсангүй.")
@@ -238,7 +236,7 @@ def main(root: str, cfg: dict, analyze_only: bool = False) -> int:
         df.to_csv(path, index=False)
     df = df[df.symbol.isin({i["symbol"] for i in cfg["instruments"]})]      # зөвхөн идэвхтэй хэрэгслүүд
     cal = calibrate(df)
-    with open(os.path.join(root, f"calibration{tag}.json"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(root, "calibration.json"), "w", encoding="utf-8") as fh:
         json.dump(cal, fh, ensure_ascii=False, indent=2)
     print(f"\nНийт {cal['samples']} санаа, шийдэгдсэн {cal['resolved']} ({cal['period'][0]} … {cal['period'][1]})")
     print(f"TP1-д хүрсэн: {100 * cal['base_win_rate']:.1f}%   дундаж {cal['avg_r']:+.3f}R зардлын дараа "

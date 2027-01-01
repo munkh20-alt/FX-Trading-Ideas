@@ -859,12 +859,8 @@ def main(argv=None):
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--analyze", action="store_true", help="research / backtest / styles: хадгалсан өгөгдлийг л дахин шинжлэх")
     p.add_argument("--apply", action="store_true", help="mt5-specs / costs: MT5-ийн утгыг config.json-д бичих")
-    p.add_argument("--long", action="store_true",
-                   help="research / backtest: MT5 терминалын бүх H1 түүх (≈15 жил); үр дүн *_long.json-д, ботын тохиргоонд нөлөөлөхгүй")
     _utf8_console()
     args = p.parse_args(argv)
-    if args.long:
-        os.environ["FXBOT_HISTORY"] = "long"      # процессийн сан (ProcessPool) ч өвлөнө
     with open(args.config, encoding="utf-8") as fh:
         cfg = json.load(fh)
     if args.balance:

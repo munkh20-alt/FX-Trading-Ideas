@@ -239,7 +239,7 @@ def collect(insts: list, workers: int = 4) -> pd.DataFrame:
     import os
     import time
     parts_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cache",
-                             "research_parts" + dm.history_tag())
+                             "research_parts")
     os.makedirs(parts_dir, exist_ok=True)
     path = lambda sym: os.path.join(parts_dir, f"{sym}.parquet")  # noqa: E731
     frames, todo = {}, []
@@ -964,8 +964,7 @@ def load_target_curve(root: str):
 
 
 def main(root: str, cfg: dict, analyze_only: bool = False) -> int:
-    tag = dm.history_tag()
-    path = os.path.join(root, "cache", f"research_samples{tag}.csv")
+    path = os.path.join(root, "cache", "research_samples.csv")
     if analyze_only and os.path.exists(path):
         df = pd.read_csv(path)
         if "mom_3m" not in df:      # хуучин түүвэрт макро хүчин зүйлсийг нөхөж нэмнэ
@@ -980,8 +979,7 @@ def main(root: str, cfg: dict, analyze_only: bool = False) -> int:
         df = add_v2(df, cfg["instruments"], root)          # сюрпризийн архив шинэчлэгддэг тул үргэлж дахин тооцно
         df.to_csv(path, index=False)
     else:
-        span = "MT5-ийн бүх (≈15 жил)" if tag else "2 жилийн"
-        print(f"{len(cfg['instruments'])} хэрэгслийн {span} түүхээр судалгааны өгөгдөл цуглуулж байна...", flush=True)
+        print(f"{len(cfg['instruments'])} хэрэгслийн 2 жилийн түүхээр судалгааны өгөгдөл цуглуулж байна...", flush=True)
         df = collect(cfg["instruments"], cfg.get("technical", {}).get("fetch_workers", 4))
         if df.empty:
             print("Өгөгдөл татагдсангүй.")
@@ -994,7 +992,7 @@ def main(root: str, cfg: dict, analyze_only: bool = False) -> int:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         df.to_csv(path, index=False)
     rep = analyze(df[df.symbol.isin({i["symbol"] for i in cfg["instruments"]})])   # зөвхөн идэвхтэй хэрэгслүүд
-    with open(os.path.join(root, f"research_report{tag}.json"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(root, "research_report.json"), "w", encoding="utf-8") as fh:
         json.dump(rep, fh, ensure_ascii=False, indent=1)
     print_report(rep)
     return 0

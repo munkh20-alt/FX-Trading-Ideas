@@ -1,8 +1,7 @@
 """Шинэ арилжааны хэв маягийн судалгаа: мэдээний дараах хөдөлгөөн, London open, долоо хоногийн тренд.
 
-  python -m fivers_bot styles --long            →  15 жилийн MT5 түүхээр (cache/styles_samples_long.parquet,
-                                                   styles_report_long.json)
-  python -m fivers_bot styles --long --analyze  →  хадгалсан түүврийг л дахин шинжилнэ
+  python -m fivers_bot styles            →  2 жилийн түүхээр (cache/styles_samples.parquet, styles_report.json)
+  python -m fivers_bot styles --analyze  →  хадгалсан түүврийг л дахин шинжилнэ
 
 Ботын оноонд ЗӨВХӨН сургалт → баталгаажуулалт → шалгалтыг (бодит зардал хассан, Bonferroni засвартай) давсан
 хувилбар л орно. Энэ модуль нь ботын санаа гаргахад өөрөө нөлөөлөхгүй.
@@ -448,13 +447,11 @@ def print_report(rep: dict) -> None:
 
 
 def main(root: str, cfg: dict, analyze_only: bool = False) -> int:
-    tag = dm.history_tag()
-    path = os.path.join(root, "cache", f"styles_samples{tag}.parquet")
+    path = os.path.join(root, "cache", "styles_samples.parquet")
     if analyze_only and os.path.exists(path):
         df = pd.read_parquet(path)
     else:
-        span = "MT5-ийн бүх (≈15 жил)" if tag else "2 жилийн"
-        print(f"{len(cfg['instruments'])} хэрэгслийн {span} H1 түүхээр шинэ хэв маягийг шалгаж байна...", flush=True)
+        print(f"{len(cfg['instruments'])} хэрэгслийн 2 жилийн H1 түүхээр шинэ хэв маягийг шалгаж байна...", flush=True)
         df = collect(cfg["instruments"], cfg.get("technical", {}).get("fetch_workers", 4))
         if df.empty:
             print("Өгөгдөл татагдсангүй.")
@@ -463,7 +460,7 @@ def main(root: str, cfg: dict, analyze_only: bool = False) -> int:
         df.to_parquet(path)
     df = df[df.symbol.isin({i["symbol"] for i in cfg["instruments"]}) & df.cost.notna()]
     rep = analyze(df)
-    with open(os.path.join(root, f"styles_report{tag}.json"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(root, "styles_report.json"), "w", encoding="utf-8") as fh:
         json.dump(rep, fh, ensure_ascii=False, indent=1)
     print_report(rep)
     return 0
