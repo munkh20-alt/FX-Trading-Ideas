@@ -132,7 +132,7 @@ def export(out: str) -> dict:
                                       "report_at": report_at, "stale_after_min": STALE_MIN,
                                       "price_source": src}).encode())
         save("status.json", json.dumps({"running": False, "kind": None, "log": "", "code": None}).encode())
-        for ep in ("live", "performance", "views", "sources", "directory", "cbank", "macro"):
+        for ep in ("live", "performance", "published", "views", "sources", "directory", "cbank", "macro"):
             code, body = get("/api/" + ep)
             if code == 200:
                 save(ep + ".json", body)

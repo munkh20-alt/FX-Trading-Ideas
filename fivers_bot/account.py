@@ -203,7 +203,8 @@ def snapshot(cfg: dict, now: Optional[datetime] = None, mt5=None) -> dict:
     orders = []
     for o in (mt5.orders_get() or []):
         o = _to_dict(o)
-        kind = {2: "BUY LIMIT", 3: "SELL LIMIT", 4: "BUY STOP", 5: "SELL STOP"}.get(o["type"], str(o["type"]))
+        kind = {2: "BUY LIMIT", 3: "SELL LIMIT", 4: "BUY STOP", 5: "SELL STOP", 6: "BUY STOP LIMIT",
+                7: "SELL STOP LIMIT"}.get(o["type"], str(o["type"]))
         risk = None
         if o.get("sl") and o["type"] in (2, 3, 4, 5):
             calc = mt5.order_calc_profit(0 if o["type"] in (2, 4) else 1, o["symbol"], o["volume_current"],
@@ -263,6 +264,9 @@ def snapshot(cfg: dict, now: Optional[datetime] = None, mt5=None) -> dict:
     open_risk = [x["risk_now"] for x in positions if x["risk_now"] is not None] + \
         [x["risk_to_sl"] for x in orders if x["risk_to_sl"] is not None]
     no_sl = [x["symbol"] for x in positions if not x["sl"]] + [f'{x["symbol"]} ({x["type"]})' for x in orders if not x["sl"]]
+    # SL байгаа ч MT5 алдагдлыг нь тооцож өгөөгүй: 0 гэж тоолохгүй, «мэдэгдэхгүй» гэж тэмдэглэнэ (risk.risk_cap лот гаргахгүй)
+    unmeasured = [x["symbol"] for x in positions if x["sl"] and x["risk_now"] is None] + \
+        [f'{x["symbol"]} ({x["type"]})' for x in orders if x["sl"] and x["risk_to_sl"] is None]
     # Валютын төвлөрөл: форекс позицуудын SL хүртэлх эрсдэлийг валют тус бүрээр (эерэг = тухайн валютыг худалдан авсан)
     expo = defaultdict(float)
     for x in positions:
@@ -275,6 +279,7 @@ def snapshot(cfg: dict, now: Optional[datetime] = None, mt5=None) -> dict:
             "account": acc, "rules": rules(acc, initial, prev_day_balance, cfg.get("account", {})),
             "positions": positions, "orders": orders,
             "open_risk_usd": round(sum(max(0.0, r) for r in open_risk), 2), "positions_without_sl": no_sl,
+            "positions_unmeasured": unmeasured,
             "currency_exposure": {k: round(v, 2) for k, v in sorted(expo.items(), key=lambda kv: kv[1]) if abs(v) > 0.5},
             "trades": trades[-500:], "today": today, "balance_ops": ops, "stats": stats(trades),
             "stats_30d": stats([t for t in trades if t["close_time"] >= (now - timedelta(days=30)).isoformat()])}
@@ -474,11 +479,31 @@ def apply_to_config(cfg: dict, snap: dict) -> None:
     acc["prev_day_equity"] = a.get("prev_day_equity")
     acc["free_margin"] = a.get("free_margin")
     acc["leverage"] = a.get("leverage")
+    _apply_open(acc, snap)
+    acc["source"] = "mt5"
+
+
+def _apply_open(acc: dict, snap: dict) -> None:
+    """Нийт алдагдлын шал ба нээлттэй позиц/захиалга — risk.risk_cap, strategy.select ашиглана."""
+    acc["initial_balance"] = snap["rules"]["initial_balance"]
     acc["existing_open_risk_usd"] = snap.get("open_risk_usd", 0.0)
     acc["open_symbols"] = sorted({p["symbol"] for p in snap["positions"]} | {o["symbol"] for o in snap["orders"]})
-    acc["initial_balance"] = snap["rules"]["initial_balance"]
     acc["positions_without_sl"] = snap.get("positions_without_sl", [])
-    acc["source"] = "mt5"
+    acc["positions_unmeasured"] = snap.get("positions_unmeasured", [])
+    acc["open_positions"] = [{"symbol": p["symbol"], "side": p["side"], "risk_usd": p.get("risk_now")} for p in snap["positions"]] + \
+        [{"symbol": o["symbol"], "side": o["type"].split()[0], "risk_usd": o.get("risk_to_sl")} for o in snap["orders"]]
+
+
+def apply_last_known(cfg: dict, snap: dict) -> None:
+    """MT5 хаалттай үед: баланс, өдрийн төсөв config/журналаас хэвээр, харин нийт алдагдлын шал ба нээлттэй позицыг сүүлд
+    уншсан тоймоор тооцно. Эс бөгөөс шал хүртэл $600 үлдсэн дансанд бүтэн $100,000-ын лот гарна."""
+    acc = cfg["account"]
+    _apply_open(acc, snap)
+    acc["last_equity"] = snap["account"].get("equity")
+    acc["source"] = "config"
+    acc["read_note"] = (f"MT5 данс одоо уншигдаагүй: баланс config.json-оос, харин нийт алдагдлын шал ба нээлттэй позицыг "
+                        f"{str(snap.get('created_utc', '?'))[:16].replace('T', ' ')} UTC-ийн сүүлийн уншилтаар тооцов. "
+                        "MT5-аа нээгээд санаагаа дахин гаргавал шинэчлэгдэнэ.")
 
 
 def main(root: str, cfg: dict) -> int:

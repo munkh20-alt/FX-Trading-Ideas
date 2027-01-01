@@ -7,12 +7,16 @@
 import json
 import math
 import os
+import re
 from urllib.parse import urlparse
 from datetime import date, datetime
 from typing import List, Optional
 
 BIAS = {"bullish": 1, "bearish": -1, "neutral": 0}
 REQUIRED = ("source", "published", "instrument", "url")
+ALIAS = {"US500": "SP500", "GER40": "DAX40"}     # хуучин репогийн нэр → энэ ботын symbol
+TEXT_MAX = {"source": 80, "analyst": 80, "published": 10, "horizon": 60, "url": 500, "note": 1500}
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 
 
 def key(symbol: str) -> str:
@@ -20,12 +24,69 @@ def key(symbol: str) -> str:
     return symbol.split()[0].upper().replace("/", "")
 
 
-def load_views(path: str) -> List[dict]:
+def known_symbols(cfg: dict) -> set:
+    """Ботын бүх хэрэгсэл (идэвхтэй + хассан). Дүгнэлтийг зөвхөн эдгээрт авна."""
+    return {i["symbol"] for i in cfg.get("instruments", []) + cfg.get("excluded_instruments", [])}
+
+
+def _checked(v, symbols: set) -> dict:
+    """Нэг мөрийг шалгаж, хэрэгслийг ботын нэрээр (EUR/USD → EURUSD) бичсэн хуулбарыг буцаана. Буруу бол ValueError."""
+    if not isinstance(v, dict):
+        raise ValueError("мөрийн бүтэц буруу")
+    for f, limit in TEXT_MAX.items():
+        x = v.get(f)
+        if x is not None and (not isinstance(x, str) or len(x) > limit or _CONTROL.search(x)):
+            raise ValueError(f"'{f}' текст буруу")
+    name = v.get("instrument")
+    sym = key(name) if isinstance(name, str) and name.strip() else ""
+    sym = ALIAS.get(sym, sym)
+    if sym not in symbols:
+        raise ValueError("ботод байхгүй хэрэгсэл")
+    t = v.get("target")
+    if t is not None and (isinstance(t, bool) or not isinstance(t, (int, float)) or not math.isfinite(t) or t <= 0):
+        raise ValueError("'target' эерэг тоо биш")
+    if not isinstance(v.get("verified"), (bool, type(None))):
+        raise ValueError("'verified' true/false биш")
+    out = dict(v, instrument=sym)
+    err = validate(out)
+    if err:
+        raise ValueError(err)
+    u = urlparse(v["url"])
+    if u.scheme not in ("http", "https") or not u.hostname:
+        raise ValueError("'url' http(s) холбоос биш")
+    return out
+
+
+def clean_views(views, symbols: set) -> tuple:
+    """(зөв мөрүүд, хассан мөрүүдийн тайлбар). Дүгнэлтийн файл GitHub-аас автоматаар ирдэг тул гаднын өгөгдөл гэж үзнэ:
+    нэр, холбоос нь самбарт, тоо нь оноонд ордог. Буруу мөр бусдыгаа унагаахгүй, хасагдана."""
+    ok, bad = [], []
+    for v in views if isinstance(views, list) else []:
+        try:
+            ok.append(_checked(v, symbols))
+        except ValueError as e:
+            who = re.sub(r"[^\w .&-]", "", str(v.get("source") or "?") if isinstance(v, dict) else "?")[:40]
+            bad.append(f"{who}: {e}")
+    return ok, bad
+
+
+def load_views(path: str, symbols: set) -> tuple:
+    """clean_views-ийн (зөв, хассан) хос. Файл байхгүй бол хоосон."""
     if not os.path.exists(path):
-        return []
+        return [], []
     with open(path, encoding="utf-8") as fh:
         doc = json.load(fh)
-    return doc.get("views", [])
+    return clean_views(doc.get("views") if isinstance(doc, dict) else None, symbols)
+
+
+def views_of(root: str) -> List[dict]:
+    """<root>/views/bank_views.json-ийн шалгасан мөрүүд (самбарт). Файл эсвэл тохиргоо уншигдахгүй бол хоосон."""
+    try:
+        with open(os.path.join(root, "config.json"), encoding="utf-8") as fh:
+            symbols = known_symbols(json.load(fh))
+        return load_views(os.path.join(root, "views", "bank_views.json"), symbols)[0]
+    except (OSError, ValueError):
+        return []
 
 
 def save_view(path: str, view: dict) -> None:

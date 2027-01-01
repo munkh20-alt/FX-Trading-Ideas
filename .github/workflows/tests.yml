@@ -4,9 +4,9 @@ name: Tests
 on:
   push:
     branches-ignore: [gh-pages]
-    paths: ["fivers_bot/**", "tests/**", ".github/**", "requirements.txt", "config.json"]
+    paths: ["fivers_bot/**", "tests/**", "views/**", ".github/**", "requirements.txt", "config.json"]
   pull_request:
-    paths: ["fivers_bot/**", "tests/**", ".github/**", "requirements.txt", "config.json"]
+    paths: ["fivers_bot/**", "tests/**", "views/**", ".github/**", "requirements.txt", "config.json"]
 
 permissions:
   contents: read

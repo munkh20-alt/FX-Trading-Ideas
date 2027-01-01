@@ -16,6 +16,7 @@ import os
 from concurrent.futures import ProcessPoolExecutor
 
 from statistics import NormalDist
+from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -434,6 +435,7 @@ PREREG = ("эдийн засгийн сюрприз нийцсэн (>0.5)", "э�
 
 
 SEG_RULES = ("t2", "t2_n0", "be3", "be3_n0")
+DAY_TARGETS = (("t1_n0", 1.0), ("t15_n0", 1.5), ("t2_n0", 2.0), ("t3_n0", 3.0))
 COST_SPLIT_MIN_N = 30      # зардлын хуваалт: хэсэг бүрийн хагас бүрт шаардлагатай хамгийн бага санаа
 COST_SPLIT_Z = 1.96        # хямд − үнэтэй хагасын зөрүүний z (бүх хугацаа)
 
@@ -462,10 +464,39 @@ def cost_split(y: pd.Series, e: pd.Series, m: pd.Series, parts: dict, weeks: pd.
     return out
 
 
-def segment_table(df: pd.DataFrame, parts: dict, weeks: pd.Series) -> dict:
+def day_exit(rows: pd.DataFrame) -> dict:
+    """0 шөнө барихад (NY 17:00-ээс өмнө цагаар хаах) санаа яаж дуусдаг вэ: T×R зорилтод тухайн өдөртөө хүрсэн хувь, 2R
+    зорилттой үеийн SL ба цагаар хаагдсан хувь. Олон хоног барих муруйгаас эрс бага (2R-д ~27% биш 1–2%)."""
+    y = rows["t2_n0"].dropna()
+    tp = {f"{t:g}": round(float((rows[r].dropna() >= t - 1e-9).mean()), 4) for r, t in DAY_TARGETS if r in rows}
+    sl = float((y <= -1.0 + 1e-9).mean())
+    return {"n": len(y), "tp": tp, "sl": round(sl, 4), "time": round(1.0 - sl - float((y >= 2.0 - 1e-9).mean()), 4)}
+
+
+MIN_CELL = 30          # хэрэгсэл+чиглэлд үүнээс цөөн арилжаатай бол нотолгоо гэж үзэхгүй
+BLOCK_WEEKS = 4        # барих хугацааны хязгааргүй арилжаа хэдэн долоо хоног давхцдаг тул SE-г ийм урттай блокоор ч тооцно
+
+
+def held_cells(df: pd.DataFrame, m: pd.Series, parts: dict, weeks: pd.Series, hits: Optional[dict] = None) -> dict:
+    """Барих хугацааны хязгааргүй 2R дүрмийн дүн: төрлийн нийт дундаж (all) ба хэрэгсэл+чиглэл бүрийнх (cells). SE = долоо хоног
+    ба BLOCK_WEEKS-ийн блокоор бүлэглэсний их нь. hits: {T: T×R зорилтод хүрсэн эсэх, зардалгүй} → tp хувь."""
+    block = pd.Series(pd.factorize(weeks, sort=True)[0] // BLOCK_WEEKS, index=weeks.index)
+
+    def st(x: pd.Series) -> dict:
+        s, b = _stat(df["t2"][x], weeks), _stat(df["t2"][x], block)
+        if b["se"] is not None:
+            s["se"] = max(s["se"], b["se"])
+        return s | ({"tp": {f"{t:g}": round(float(h[x].mean()), 4) for t, h in hits.items()}} if hits else {})
+    pairs = sorted(set(zip(df.symbol[m], df.side[m])), key=lambda p: (p[0], -p[1]))
+    return {p: _stat(df["t2"][m & pm], weeks) for p, pm in parts.items()} | {
+        "all": st(m), "cells": {f"{s}|{'BUY' if d > 0 else 'SELL'}": st(m & (df.symbol == s) & (df.side == d)) for s, d in pairs}}
+
+
+def segment_table(df: pd.DataFrame, parts: dict, weeks: pd.Series, hits: Optional[dict] = None) -> dict:
     """{"<төрөл>|<захиалга>|<дүрэм>": {train, valid, test, all, cost_split}} — зардлын дараах R (df-д зардал аль хэдийн
     хасагдсан), шилдэг санаагаар (амьд ботын сонголттой ижил). Live EV (барих хугацааны хязгаартай профайл)-д ашиглана.
-    cost_split: орох зардлаар хямд/үнэтэй хагасын шалгалт (cost_split()-ийг үз)."""
+    cost_split: орох зардлаар хямд/үнэтэй хагасын шалгалт (cost_split()-ийг үз). "<төрөл>|*|t2": held_cells — хязгааргүй
+    барих төрлийн (металл) лотын шүүлтүүрт."""
     if "order" not in df:
         return {}
     b = df.best.astype(bool) if "best" in df else pd.Series(True, index=df.index)
@@ -482,7 +513,11 @@ def segment_table(df: pd.DataFrame, parts: dict, weeks: pd.Series) -> dict:
                 cs = cost_split(y, e, m, parts, weeks) if e is not None else None
                 if cs:
                     seg["cost_split"] = cs
+                if r == "t2_n0" and seg["all"]["n"]:
+                    seg["exit"] = day_exit(df[m])
                 out[f"{k}|{o}|{r}"] = seg
+        if {"t2", "symbol", "side"} <= set(df.columns):
+            out[f"{k}|*|t2"] = held_cells(df, b & (df.kind == k), parts, weeks, hits)
     return out
 
 
@@ -802,6 +837,7 @@ def analyze(df: pd.DataFrame, min_n: int = 400, min_avg: float = 0.05) -> dict:
     df = df.sort_values("time").reset_index(drop=True)
     # Зорилтын муруй: T×R зорилтод SL-ээс түрүүлж хүрсэн бодит хувь (зардалгүй — тооцоолуурын магадлалд ашиглана)
     curve = {str(t): round(float((df[r].dropna() >= t - 1e-9).mean()), 4) for r, t in CURVE if r in df}
+    hits = {t: (df[r] >= t - 1e-9).astype(float).where(df[r].notna()) for r, t in CURVE if r in df and t <= 3}
     # Зардал: дүрэм бүрээс бодит зардлыг (байхгүй мөрөнд COST_R) хасна → доорх бүх дүн ЗАРДЛЫН ДАРААХ
     real = all("c_" + r in df for r in RULES)
     gross = {r: round(float(df[r].mean()), 4) for r in RULES}
@@ -834,7 +870,7 @@ def analyze(df: pd.DataFrame, min_n: int = 400, min_avg: float = 0.05) -> dict:
                            "confirmed": bool(va["n"] >= min_n // 3 and (va["avg"] or 0) > 0)})
     confirmed = [p for p in picked if p["confirmed"]]
     # Урьдчилан бүртгэсэн (Phase 3) таамаглалууд — сургалтын шүүлтүүрийг давсан эсэхээс үл хамааран бүх хэсгийн дүнг тайлагнана
-    segments = segment_table(df, parts, W)
+    segments = segment_table(df, parts, W, hits)
     z_all = NormalDist().inv_cdf(1 - 0.05 / max(1, tested))
     prereg = [{"filter": fn, "rule": r, **{p_: _stat(df.loc[filt[fn] & m_, r], W) for p_, m_ in parts.items()}}
               for fn in PREREG if fn in filt for r in ("t2", "be3")]

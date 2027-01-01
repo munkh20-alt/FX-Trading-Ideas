@@ -63,6 +63,10 @@ class Idea:
     macro: Optional[dict] = None             # carry, momentum — зөвхөн мэдээлэл, оноонд ороогүй (судалгаагаар батлагдаагүй)
     prob_tp1: Optional[float] = None         # түүхэн муруйгаар TP1-д SL-ээс түрүүлж хүрэх магадлал
     prob_tp2: Optional[float] = None
+    prob_sl: Optional[float] = None          # өдөртөө хаадаг санаа: SL цохигдсон хувь (үлдсэн нь цагаар хаагдана); бусдад None
+    prob_n: int = 0                          # энэ хувийг хэмжсэн түүхэн санааны тоо
+    prob_of: str = ""                        # хэмжсэн бүлэг ("XAUUSD BUY"); хоосон = төрлөөрөө
+    tp_hit: Optional[dict] = None            # хэмжсэн хувь: {T: T×R зорилтод хүрсэн хувь} (өдөртөө хаадаг бол тухайн өдөртөө)
     evidence: str = ""                       # LOW = түүхэн тестээр эерэг хүлээгдэх утга батлагдаагүй
     observe_only: bool = False               # EV шүүлтүүр/өргөн спредээр лот 0 — зөвхөн ажиглах
     news_sentiment: Optional[dict] = None    # мэдээний автомат сентимент (мэдээлэл, оноонд ороогүй)
@@ -466,10 +470,36 @@ def apply_profiles(ideas: List[Idea], profiles: Optional[dict], aligned=None) ->
     return out
 
 
-def select(ideas: List[Idea], cfg: dict, inst_by_symbol: dict, corr: Optional[dict] = None) -> List[Idea]:
+@dataclass
+class Held:
+    """MT5-ийн нээлттэй позиц эсвэл хүлээгдэж буй захиалга."""
+    symbol: str
+    kind: str
+    side: str
+    risk_pct: float          # SL хүртэлх бодит эрсдэл, балансын %
+    group: Optional[str] = None
+
+
+def held_positions(cfg: dict) -> List[Held]:
+    """account.open_positions → Held. Төрөл, бүлгийг идэвхтэй ба хасагдсан хэрэгслээс; жагсаалтад огт байхгүй бол нэрээр."""
+    known = {i["symbol"]: i for i in cfg.get("instruments", []) + cfg.get("excluded_instruments", [])}
+    bal = float(cfg["account"]["balance"])
+    out = []
+    for p in cfg["account"].get("open_positions") or []:
+        s = p["symbol"]
+        k = known.get(s) or {"type": "forex" if len(s) == 6 and s.isalpha() else "index"}
+        out.append(Held(s, k["type"], p["side"], round(100 * float(p.get("risk_usd") or 0.0) / bal, 3) if bal else 0.0,
+                        k.get("group")))
+    return out
+
+
+def select(ideas: List[Idea], cfg: dict, inst_by_symbol: dict, corr: Optional[dict] = None,
+           held: Optional[List[Held]] = None, skipped: Optional[dict] = None) -> List[Idea]:
     """Оноогоор эрэмбэлээд төрөлжилт, корреляцийн хязгаартайгаар N санаа сонгоно.
     Хязгаар: валют бүр нэг чиглэлд ≤ max_same_currency_same_side (форекс + металл + крипто + эрчим хүч нийлээд),
-    төрөл бүр ≤ max_per_kind, бүлэг (group: US индекс, алт, BTC г.м.) бүр ≤ group_limits."""
+    төрөл бүр ≤ max_per_kind, бүлэг (group: US индекс, алт, BTC г.м.) бүр ≤ group_limits.
+    held: нээлттэй позиц/захиалга — арилжаалах санааны хязгаарт хамт тоологдоно, нэг символд нэг л позиц.
+    skipped: нээлттэй позицоос болж сонгогдоогүй санаа → шалтгаан (тайланд харуулна)."""
     sel_cfg = cfg["selection"]
     n = sel_cfg["ideas"]
     max_kind = sel_cfg.get("max_per_kind", {})
@@ -490,45 +520,51 @@ def select(ideas: List[Idea], cfg: dict, inst_by_symbol: dict, corr: Optional[di
     rk_cfg = cfg.get("risk", {})
     tradable = lambda x: not ev_gate_fails(x, rk_cfg) and (x.spread_r is None or x.spread_r <= 0.3)  # noqa: E731
 
-    def ok(i: Idea) -> bool:
-        exp, kinds, groups = {}, {}, {}
-        # Зөвхөн ажиглах (лот 0) санаа нь арилжаалах санааны валют/корреляцийн хязгаарыг эзлэхгүй
-        same = [c for c in chosen if tradable(c) == tradable(i)]
-        for c in same + [i]:
-            for ccy, s in currencies(c, inst_by_symbol).items():
-                exp[(ccy, s)] = exp.get((ccy, s), 0) + 1
-            kinds[c.kind] = kinds.get(c.kind, 0) + 1
-            g = inst_by_symbol.get(c.symbol, {}).get("group")
-            if g:
-                groups[g] = groups.get(g, 0) + 1
-        if any(v > sel_cfg.get("max_same_currency_same_side", 2) for v in exp.values()):
-            return False
-        # Валют бүрийн цэвэр эрсдэл (үнэлгээний төлөвлөсөн эрсдэлээр, %) ≤ max_usd_net_risk_pct
-        if ccy_cap:
-            net = {}
-            for c in same + [i]:
-                r = float(risk_by_grade.get(c.grade, 0.0))
-                for ccy, s in currencies(c, inst_by_symbol).items():
-                    net[ccy] = net.get(ccy, 0.0) + s * r
-            if any(abs(v) > ccy_cap + 1e-9 for v in net.values()):
-                return False
-        if any(v > max_kind.get(k, n) for k, v in kinds.items()):
-            return False
-        if not all(v <= glim.get(g, glim.get("default", n)) for g, v in groups.items()):
-            return False
-        # Корреляцийн хөдөлгүүр: сонгосон санаатай өдрийн өгөөжөөр ижил чиглэлд хүчтэй хамааралтай бол давхар эрсдэл
+    group_of = lambda c: getattr(c, "group", None) or inst_by_symbol.get(c.symbol, {}).get("group")  # noqa: E731
+    planned = lambda c: c.risk_pct if isinstance(c, Held) else float(risk_by_grade.get(c.grade, 0.0))  # noqa: E731
+
+    def clash(i: Idea, same: list) -> str:
+        """i нь same-тай хамт ямар хязгаар давах вэ; хоосон = давахгүй. Зөвхөн i-ийн хөндөх валют, төрөл, бүлгийг шалгана:
+        данс өөрөө хязгаар давсан байсан ч түүнтэй хамаагүй санааг хаахгүй."""
+        twin = next((c for c in same if isinstance(c, Held) and c.symbol == i.symbol), None)
+        if twin:
+            return f"{twin.symbol} {twin.side} нээлттэй"
+        mine = currencies(i, inst_by_symbol)
+        peers = [(c, currencies(c, inst_by_symbol)) for c in same]
+        for ccy, s in mine.items():
+            if 1 + sum(x.get(ccy) == s for _, x in peers) > sel_cfg.get("max_same_currency_same_side", 2):
+                return f"{ccy} {'худалдан авах' if s > 0 else 'зарах'} тал дүүрсэн"
+            # Валют бүрийн цэвэр эрсдэл (үнэлгээний төлөвлөсөн эсвэл позицын бодит эрсдэл, %) ≤ max_usd_net_risk_pct
+            had = sum(x.get(ccy, 0) * planned(c) for c, x in peers)
+            now = had + s * planned(i)
+            if ccy_cap and abs(now) > ccy_cap + 1e-9 and abs(now) > abs(had):
+                return f"{ccy}-ийн цэвэр эрсдэл {abs(now):.2f}%"
+        if 1 + sum(c.kind == i.kind for c in same) > max_kind.get(i.kind, n):
+            return f"{i.kind} төрлийн дээд тоо дүүрсэн"
+        g = group_of(i)
+        if g and 1 + sum(group_of(c) == g for c in same) > glim.get(g, glim.get("default", n)):
+            return f"{g} бүлгийн дээд тоо дүүрсэн"
+        # Корреляцийн хөдөлгүүр: өдрийн өгөөжөөр ижил чиглэлд хүчтэй хамааралтай бол давхар эрсдэл
         # 60 ба 20 өдрийн корреляцийн аль муу нь (stress): max(ρ60, ρ20) × чиглэл
-        if corr:
-            si = 1 if i.side == "BUY" else -1
-            for c in same:
-                rho = corr.get((i.symbol, c.symbol))
-                if rho is None:
-                    continue
-                d = si * (1 if c.side == "BUY" else -1)
-                worst = max((x * d for x in (rho if isinstance(rho, (tuple, list)) else (rho,)) if x is not None), default=None)
-                if worst is not None and worst > sel_cfg.get("max_pair_correlation", 0.8):
-                    return False
-        return True
+        for c in same:
+            rho = (corr or {}).get((i.symbol, c.symbol))
+            if rho is None:
+                continue
+            d = 1 if c.side == i.side else -1
+            worst = max((x * d for x in (rho if isinstance(rho, (tuple, list)) else (rho,)) if x is not None), default=None)
+            if worst is not None and worst > sel_cfg.get("max_pair_correlation", 0.8):
+                return f"{c.symbol} {c.side}-тэй хамаарал {worst:.2f}"
+        return ""
+
+    def ok(i: Idea) -> bool:
+        # Зөвхөн ажиглах (лот 0) санаа нь арилжаалах санааны валют/корреляцийн хязгаарыг эзлэхгүй, нээлттэй позицтой ч давхцахгүй
+        same = [c for c in chosen if tradable(c) == tradable(i)]
+        if clash(i, same):
+            return False
+        why = clash(i, list(held) + same) if held and tradable(i) else ""
+        if why and skipped is not None:
+            skipped[f"{i.symbol} {i.side}"] = why
+        return not why
 
     def take(pred, k):
         for i in pool:

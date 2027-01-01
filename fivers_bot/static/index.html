@@ -336,6 +336,7 @@ a { color: var(--accent); }
         <div class="box"><h2>Шилдэг санаанууд</h2><div class="scroll"><table class="rv" id="ovideas"></table></div></div>
         <div class="box"><h2>Зах зээлийн төлөв</h2><div class="mini" id="ovmarket"></div></div>
       </div>
+      <div class="box" id="ovpub" hidden></div>
       <div class="box" id="ovfwd" data-private hidden></div>
       <div class="box" id="bt" hidden></div>
       <ul class="notes" id="notes"></ul>
@@ -508,9 +509,14 @@ const STATUS = {WIN: "Хожсон", LOSS: "Алдсан", TIME: "NY 17:00-д х
 const TITLES = {overview: "Тойм", market: "Зах зээл", ideas: "Арилжааны санаанууд", trades: "Нээлттэй арилжаа, захиалга", chart: "График", calendar: "Эдийн засгийн календарь", risk: "Эрсдэлийн удирдлага", account: "Данс (MT5)",
   journal: "Арилжааны журнал", perf: "Гүйцэтгэл", research: "Банк, шинжээчийн дүгнэлт", cbank: "Төв банк, мэдээ", sources: "Өгөгдлийн эх сурвалж", settings: "Тохиргоо", log: "Лог"};
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// on…="…" доторх утга: esc дангаараа хүрэлцэхгүй (хөтөч &#39;-ийг буцааж ' болгоод JS гэж уншдаг) — JS мөр болгож, дараа нь esc
+const js = v => esc(JSON.stringify(String(v ?? "")));
 const dp = p => p > 300 ? 2 : p > 20 ? 3 : 5;
 const fx = (v, d) => v == null ? "—" : Number(v).toFixed(d);
 const usd = v => "$" + Number(v || 0).toLocaleString("en-US", {maximumFractionDigits: 0});
+// MT5 хаалттай үед самбар сүүлд уншсан дансыг харуулна (A.stale): огноог нь ил бичиж, тэр өдрийнх нь P/L ба өдрийн зайг «өнөөдрийн» гэхгүй
+const readAt = A => A.stale ? ` · ${fmtDT(new Date(A.created_utc))}-ийн уншилт` : "";
+const today = (A, v) => A.stale ? `<span title="Өнөөдрийн дүнг MT5 нээлттэй үед уншина">— <span class="meta">MT5 хаалттай</span></span>` : v;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const sgn = (v, d = 2, suf = "") => v == null ? "—" : `<span class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${v > 0 ? "+" : ""}${Number(v).toFixed(d)}${suf}</span>`;
 const getJ = async u => { const r = await fetch(u); if (r.status === 401) { location.reload(); throw new Error("нэвтрэх шаардлагатай"); } return r.json(); };
@@ -564,12 +570,12 @@ function renderDeskBar() {
   const cell = (l, v, sub, m, col) => `<div class="cell"><div class="l">${l}</div><div class="v">${v}</div>${sub ? `<div class="meta">${sub}</div>` : ""}${m != null ? `<div class="m"><i style="width:${m}%;background:${col || "var(--accent)"}"></i></div>` : ""}</div>`;
   const cells = [];
   if (R) {
-    const used = R.daily_used_pct || 0;
-    cells.push(cell("5ers өдрийн шал хүртэл", usd(R.daily_room), `өдрийн хязгаар ${usd(R.daily_loss_limit)} · ашигласан ${used.toFixed(0)}%`, Math.min(100, used),
+    const used = A.stale ? 0 : R.daily_used_pct || 0;
+    cells.push(cell("5ers өдрийн шал хүртэл", today(A, usd(R.daily_room)), `өдрийн хязгаар ${usd(R.daily_loss_limit)}${A.stale ? "" : ` · ашигласан ${used.toFixed(0)}%`}`, Math.min(100, used),
                     used >= 75 ? "var(--sell)" : used >= 50 ? "var(--warn)" : "var(--buy)"));
-    const or = A.open_risk_usd || 0;
-    cells.push(cell("Нээлттэй эрсдэл (SL хүртэл)", usd(or), or > R.daily_room ? `<span class="neg">өдрийн зайнаас их</span>` : `${A.positions} позиц · ${A.orders} захиалга`,
-                    pct(or, R.daily_loss_limit), or > R.daily_room ? "var(--sell)" : "var(--warn)"));
+    const or = A.open_risk_usd || 0, over = !A.stale && or > R.daily_room;
+    cells.push(cell("Нээлттэй эрсдэл (SL хүртэл)", usd(or), over ? `<span class="neg">өдрийн зайнаас их</span>` : `${A.positions} позиц · ${A.orders} захиалга${readAt(A)}`,
+                    pct(or, R.daily_loss_limit), over ? "var(--sell)" : "var(--warn)"));
   } else if (s) {
     cells.push(cell("Өдрийн алдагдлын хязгаар", usd(s.daily_loss_limit_usd), MODE.public ? "жишээ данс" : "MT5 холбогдоогүй"));
   }
@@ -675,12 +681,16 @@ function card(i, n) {
   const inst = EXTRA.filter(k => k in i.breakdown).map(k => {
     const v = i.breakdown[k]; return `<span>${LABEL[k]}</span><span></span><span class="n ${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${v > 0 ? "+" : ""}${Number(v).toFixed(1)}</span>`;
   }).join("");
-  const ev = i.expected_r == null ? "" : `<span class="chip ${i.expected_r >= 0 ? "pos" : "neg"}" title="Түүхэн хувь × R:R − зардал">EV ${i.expected_r >= 0 ? "+" : ""}${Number(i.expected_r).toFixed(2)}R</span>`;
+  const ev = i.expected_r == null ? "" : `<span class="chip ${i.expected_r >= 0 ? "pos" : "neg"}" title="${i.ev_method === "segment" ? "Ижил дүрмээр түүхэн тестэд гарсан зардлын дараах дундаж дүн" : "Түүхэн хувь × R:R − зардал"}">EV ${i.expected_r >= 0 ? "+" : ""}${Number(i.expected_r).toFixed(2)}R</span>`;
   const lock = i.news_lock ? `<span class="chip neg">Мэдээний түгжээ</span>` : "";
   const evid = i.evidence === "LOW" ? `<span class="chip lowev" title="Түүхэн тестээр эерэг хүлээгдэх утга батлагдаагүй">Нотолгоо сул</span>` : "";
   const reg = i.regime ? `<span class="chip">${esc(i.regime)}</span>` : "";
-  const pr = v => v == null ? "—" : Math.round(100 * v) + "%";
-  const probs = i.prob_tp1 == null ? "" : `<div class="probs"><span>Түүхэн магадлал</span><b class="pos">TP1 ${pr(i.prob_tp1)}</b><b class="pos">TP2 ${pr(i.prob_tp2)}</b><b class="neg">SL/хугацаа ${pr(1 - i.prob_tp1)}</b></div>`;
+  // Өдөртөө хаадаг санаанд олон хоног барих тестийн хувь тохирохгүй: prob_sl байвал тухайн өдрийн дүн, хуучин тайланд хоосон
+  const sameDay = /^Шөнө барихгүй/.test(i.hold_plan || "");
+  const pr = v => v == null ? "—" : (v < .1 ? (100 * v).toFixed(1) : Math.round(100 * v)) + "%";
+  const probs = i.prob_tp1 == null || (sameDay && i.prob_sl == null) ? "" : sameDay
+    ? `<div class="probs" title="Санаа биелсэн өдрөө Нью-Йоркийн 16:45-аас өмнө хаагддаг тул TP хүртэл явах нь ховор: ихэнх нь цагаар хаагдана"><span>Биелсэн өдөртөө (${Number(i.prob_n).toLocaleString("en-US")} түүхэн санаа)</span><b class="pos">TP1 ${pr(i.prob_tp1)}</b><b class="pos">TP2 ${pr(i.prob_tp2)}</b><b class="neg">SL ${pr(i.prob_sl)}</b><b>цагаар хаах ${pr(1 - i.prob_tp1 - i.prob_sl)}</b></div>`
+    : `<div class="probs"><span>Түүхэн магадлал${i.prob_of ? ` (${esc(i.prob_of)}, ${Number(i.prob_n).toLocaleString("en-US")} санаа)` : ""}</span><b class="pos">TP1 ${pr(i.prob_tp1)}</b><b class="pos">TP2 ${pr(i.prob_tp2)}</b><b class="neg">SL/хугацаа ${pr(1 - i.prob_tp1)}</b></div>`;
   const nw = (i.news_windows || []).slice(0, 3).map(w => `<div class="inval">⏱ Захиалга биелүүлэхгүй: ${esc(w)}</div>`).join("");
   const valid = i.valid_until ? `<div class="inval">Хүчинтэй: ${esc(i.valid_until)}${i.data_age_h != null ? ` · өгөгдлийн нас ${i.data_age_h} цаг` : ""}${i.price_source ? ` · үнэ: ${i.price_source === "mt5" ? "MT5 (брокер)" : i.price_source === "yahoo" ? "Yahoo Finance" : esc(i.price_source)}` : ""}${i.spread != null ? ` · спред ${i.spread} (SL-ийн ${(100 * i.spread_r).toFixed(1)}%)` : ""}${i.swap_r != null ? ` · своп SL-ийн ${(100 * i.swap_r).toFixed(1)}% (${i.hold_nights} шөнө)` : ""}${i.comm_r ? ` · шимтгэл ${(100 * i.comm_r).toFixed(1)}%` : ""}</div>` : "";
   const mz = v => v == null ? "—" : (v > 0 ? "+" : "") + v.toFixed(1);
@@ -710,12 +720,12 @@ function card(i, n) {
         <tr><td>R:R · H4 ATR</td><td>${i.rr} · ${fx(i.atr_h4, d)}</td></tr>
         <tr><td>Лот · Эрсдэл</td><td>${i.lots ? `<b>${Number(i.lots).toFixed(2)}</b> · ${Number(i.risk_pct).toFixed(2)}% (${usd(i.risk_usd)})` : `<span class="notrade">Арилжаалахгүй — ${esc(noTradeReason(i))}</span>`}</td></tr>
       </table>
-      <div class="side">${ladder(i)}<button type="button" class="copy" onclick="openChart('${esc(i.symbol)}')">График</button><button type="button" class="copy" onclick="copyTrade(${n}, this)">Түвшин хуулах</button><button type="button" class="copy" data-private data-nostatic onclick="journalAdd(${n}, this)">Журналд нэмэх</button></div>
+      <div class="side">${ladder(i)}<button type="button" class="copy" onclick="openChart(${js(i.symbol)})">График</button><button type="button" class="copy" onclick="copyTrade(${n}, this)">Түвшин хуулах</button><button type="button" class="copy" data-private data-nostatic onclick="journalAdd(${n}, this)">Журналд нэмэх</button></div>
     </div>
     <div class="meta" id="off_${n}"></div>
     ${probs}${wfl}${cst}${hold}${hint}
     ${i.invalidation ? `<div class="inval">✕ ${esc(i.invalidation)}</div>` : ""}${valid}${macro}${nw}
-    ${i.hist_win_rate != null ? `<div class="hist"><b>${Math.round(100 * i.hist_win_rate)}%</b> — түүхэн тестээр ижил төрлийн ${Number(i.hist_n).toLocaleString("en-US")} санаанаас TP1-д хүрсэн хувь (дундаж ${i.hist_avg_r >= 0 ? "+" : ""}${Number(i.hist_avg_r).toFixed(2)}R)</div>` : ""}
+    ${i.hist_win_rate != null && !sameDay ? `<div class="hist"><b>${Math.round(100 * i.hist_win_rate)}%</b> — түүхэн тестээр ${i.prob_of ? esc(i.prob_of) : "ижил төрлийн"} ${Number(i.hist_n).toLocaleString("en-US")} санаанаас TP1-д хүрсэн хувь (дундаж ${i.hist_avg_r >= 0 ? "+" : ""}${Number(i.hist_avg_r).toFixed(2)}R)</div>` : ""}
     <ul class="r">${i.reasons.slice(0, 3).map(r => `<li>${esc(r)}</li>`).join("")}${warns.slice(0, 2).map(w => `<li class="w">${esc(w)}</li>`).join("")}</ul>
     <details><summary>Бүх шалтгаан ба онооны задаргаа (${i.reasons.length} шалтгаан, ${warns.length} анхааруулга)</summary>
       <ul class="r" style="margin:8px 0">${i.reasons.slice(3).map(r => `<li>${esc(r)}</li>`).join("")}${warns.slice(2).map(w => `<li class="w">${esc(w)}</li>`).join("")}</ul>
@@ -748,12 +758,12 @@ async function loadAccount() {
     return;
   }
   const a = d.account, r = d.rules, cur = a.currency || "USD";
-  $("#acmeta").textContent = `${a.login} · ${a.server} · ${(d.created_utc || "").slice(11, 19)} UTC${d.stale ? " · ХУУЧИН (холбогдсонгүй)" : ""}`;
+  $("#acmeta").textContent = `${a.login} · ${a.server} · ${(d.created_utc || "").slice(11, 19)} UTC${d.stale ? `${readAt(d)} · ХУУЧИН (холбогдсонгүй)` : ""}`;
   $("#ackpis").innerHTML = kpiHtml([
     ["Баланс", usd(a.balance), null, `Equity ${usd(a.equity)}`],
     ["Хөвөгч P/L", m2(a.floating), null, `${d.positions.length} позиц · маржин ${a.margin_level ? a.margin_level.toFixed(0) + "%" : "—"}`],
-    ["Өнөөдрийн P/L", m2(a.day_pnl), null, `хаагдсан ${a.closed_today >= 0 ? "+" : ""}${a.closed_today.toFixed(2)} · сервер 00:00-оос`],
-    ["Өдрийн хязгаар хүртэл", usd(r.daily_room), r.daily_used_pct, `equity ${usd(r.daily_floor_equity)}-оос доош унах ёсгүй`],
+    ["Өнөөдрийн P/L", today(d, m2(a.day_pnl)), null, d.stale ? "" : `хаагдсан ${a.closed_today >= 0 ? "+" : ""}${a.closed_today.toFixed(2)} · сервер 00:00-оос`],
+    ["Өдрийн хязгаар хүртэл", today(d, usd(r.daily_room)), d.stale ? null : r.daily_used_pct, d.stale ? "" : `equity ${usd(r.daily_floor_equity)}-оос доош унах ёсгүй`],
     ["Нээлттэй эрсдэл (SL хүртэл)", usd(d.open_risk_usd), r.daily_loss_limit ? 100 * d.open_risk_usd / r.daily_loss_limit : null, `өдрийн хязгаарын ${r.daily_loss_limit ? (100 * d.open_risk_usd / r.daily_loss_limit).toFixed(0) : "—"}%`],
     ["Нийт хязгаар хүртэл", usd(r.max_room), r.max_loss_limit ? 100 * (1 - r.max_room / r.max_loss_limit) : null, `equity ${usd(r.max_floor_equity)} доод хязгаар`],
     ["Ашгийн зорилт", `${r.target_progress_pct}%`, Math.max(0, r.target_progress_pct || 0), `${usd(r.target_equity)} хүрэх ёстой`],
@@ -793,8 +803,8 @@ function kpiHtml(rows) {
 let MK = {kind: "all", sort: "symbol", dir: 1}, CALHIGH = true;
 
 function noTradeReason(i) {
-  const w = (i.warnings || []).find(x => /EV ≤ 0|Спред SL|позицуудын SL|төсөв|төсв|түгжээ|Оноо бага|Хамгийн бага лот|Лот тооцоолж/.test(x)) || "";
-  return /EV ≤ 0/.test(w) ? "EV сөрөг/батлагдаагүй — зөвхөн ажиглах" : /Спред SL/.test(w) ? "спред хэт өргөн" : /позицуудын SL/.test(w) ? "нээлттэй позицууд төсвийг дүүргэсэн" : /төсөв дууссан/.test(w) ? "өдрийн төсөв дууссан"
+  const w = (i.warnings || []).find(x => /EV ≤ 0|Спред SL|SL-гүй позиц|Нийт алдагдлын|позицуудын SL|төсөв|төсв|түгжээ|Оноо бага|Хамгийн бага лот|Лот тооцоолж/.test(x)) || "";
+  return /SL-гүй позиц/.test(w) ? "SL-гүй нээлттэй позиц байна" : /Нийт алдагдлын/.test(w) ? "нийт алдагдлын шал ойртсон" : /EV ≤ 0/.test(w) ? "EV сөрөг/батлагдаагүй — зөвхөн ажиглах" : /Спред SL/.test(w) ? "спред хэт өргөн" : /позицуудын SL/.test(w) ? "нээлттэй позицууд төсвийг дүүргэсэн" : /төсөв дууссан/.test(w) ? "өдрийн төсөв дууссан"
     : /түгжээ/i.test(w) || i.news_lock ? "мэдээний түгжээ" : /Оноо бага/.test(w) ? "оноо бага (D)" : /Хамгийн бага лот/.test(w) ? "хамгийн бага лот ч хэт эрсдэлтэй"
     : w ? w.slice(0, 60) : "лот 0";
 }
@@ -811,15 +821,16 @@ function renderKpis() {
   ];
   if (A && tgt) {
     const lim = tgt.daily_loss_limit || 1, share = 100 * (A.open_risk_usd || 0) / lim;
-    rows.push(["Нээлттэй эрсдэл (MT5)", `${usd(A.open_risk_usd)}`, share, `${A.positions} позиц · өдрийн хязгаарын ${share.toFixed(0)}% · бүх SL цохигдвол`]);
-    rows.push(["Өдрийн хязгаар хүртэл", usd(tgt.daily_room), null, `өнөөдрийн P/L ${A.day_pnl >= 0 ? "+" : "−"}${usd(Math.abs(A.day_pnl))} · equity ${usd(tgt.daily_floor_equity)}-оос доош унах ёсгүй`]);
+    rows.push(["Нээлттэй эрсдэл (MT5)", `${usd(A.open_risk_usd)}`, share, `${A.positions} позиц · өдрийн хязгаарын ${share.toFixed(0)}% · бүх SL цохигдвол${readAt(A)}`]);
+    rows.push(["Өдрийн хязгаар хүртэл", today(A, usd(tgt.daily_room)), null,
+      A.stale ? "" : `өнөөдрийн P/L ${A.day_pnl >= 0 ? "+" : "−"}${usd(Math.abs(A.day_pnl))} · equity ${usd(tgt.daily_floor_equity)}-оос доош унах ёсгүй`]);
   } else {
     const share = (s.share_of_daily_limit || 0) * 100, remain = s.remaining_daily_usd != null ? s.remaining_daily_usd : s.daily_loss_limit_usd;
     rows.push(["Санаануудын эрсдэл", `${Number(s.total_risk_pct).toFixed(2)}% · ${usd(s.total_risk_usd)}`, share, `өдрийн хязгаарын ${share.toFixed(0)}%`]);
     rows.push(["Өдрийн алдагдлын төсөв", `${usd(remain)} үлдсэн`, null, `хязгаар ${usd(s.daily_loss_limit_usd)} · тайлангийн үеийн`]);
   }
   $("#kpis").innerHTML = kpiHtml(rows);
-  $("#balchip").innerHTML = A ? `Баланс <b>${usd(A.balance)}</b> · MT5` : `Баланс <b>${usd(s.balance)}</b> · ${MODE.public ? "жишээ данс" : "config"}`;
+  $("#balchip").innerHTML = A ? `Баланс <b>${usd(A.balance)}</b> · MT5${readAt(A)}` : `Баланс <b>${usd(s.balance)}</b> · ${MODE.public ? "жишээ данс" : "config"}`;
 }
 function render(rep) {
   REP = rep;
@@ -862,8 +873,8 @@ function render(rep) {
   const bt = s.backtest;
   $("#bt").hidden = !bt;
   if (bt) $("#bt").innerHTML = `<h2>Түүхэн тестийн үнэн дүн</h2><div class="l">${bt.period[0]} … ${bt.period[1]} · ${Number(bt.resolved).toLocaleString("en-US")} санаа</div>
-    <div style="font-size:18px;font-weight:650;margin-top:2px">${Math.round(100 * bt.base_win_rate)}% нь TP1-д хүрсэн · дундаж ${bt.avg_r >= 0 ? "+" : ""}${Number(bt.avg_r).toFixed(2)}R</div>
-    <div class="sub" style="margin-top:4px">Алдагдалгүй байх босго ${Math.round(100 * bt.breakeven_win_rate)}%. Оноо нь амжилтын магадлал биш: түүхэнд өндөр оноотой санаа илүү хожоогүй. Дэлгэрэнгүйг «Гүйцэтгэл» дэлгэцээс харна уу.</div>`;
+    <div style="font-size:18px;font-weight:650;margin-top:2px">${Math.round(100 * bt.base_win_rate)}% нь TP1-д хүрсэн (олон хоног барихад) · дундаж ${bt.avg_r >= 0 ? "+" : ""}${Number(bt.avg_r).toFixed(2)}R</div>
+    <div class="sub" style="margin-top:4px">Алдагдалгүй байх босго ${Math.round(100 * bt.breakeven_win_rate)}%. Оноо нь амжилтын магадлал биш: түүхэнд өндөр оноотой санаа илүү хожоогүй. Форекс, индексийг өдөртөө хаадаг тул тэдний бодит хувь картан дээрээ. Дэлгэрэнгүйг «Гүйцэтгэл» дэлгэцээс харна уу.</div>`;
   $("#notes").innerHTML = [...(rep.data_errors || []), ...(rep.closed_markets || []), ...(rep.institutional_notes || [])].map(x => `<li>${esc(x)}</li>`).join("");
   // ---- Санаанууд
   const idx = rep.ideas.map((i, n) => [i, n + 1]), tr = idx.filter(([i]) => i.lots > 0), wl = idx.filter(([i]) => !(i.lots > 0));
@@ -926,13 +937,13 @@ function renderMarket() {
   $("#corr").innerHTML = cs2.length > 1 ? `<table class="heat"><tr><th></th>${cs2.map(x => `<th>${esc(x.slice(0, 6))}</th>`).join("")}</tr>` +
     cs2.map((a, r) => `<tr><th style="text-align:right">${esc(a)}</th>${cm[r].map(cell).join("")}</tr>`).join("") + `</table>` : `<div class="empty">Энэ тайланд корреляцийн өгөгдөл алга — «Шинэ санаа гаргах» дарна уу.</div>`;
   const kinds = ["all", ...new Set(ins.map(x => x.kind))];
-  $("#mkfilter").innerHTML = kinds.map(k => `<button class="chip${MK.kind === k ? " on" : ""}" onclick="mkSet('kind','${k}')">${k === "all" ? "Бүгд" : KIND[k] || k}</button>`).join("");
+  $("#mkfilter").innerHTML = kinds.map(k => `<button class="chip${MK.kind === k ? " on" : ""}" onclick="mkSet('kind',${js(k)})">${k === "all" ? "Бүгд" : KIND[k] || k}</button>`).join("");
   const cols = [["symbol", "Хэрэгсэл"], ["last", "Үнэ", 1], ["chg_1d", "1 өдөр", 1], ["chg_5d", "5 өдөр", 1], ["chg_20d", "20 өдөр", 1], ["atr_pct", "ATR%", 1], ["rsi_d1", "RSI D1", 1], ["trend_d1", "D1"], ["trend_w1", "W1"], ["idea_score", "Санаа", 1]];
   const rows = ins.filter(x => MK.kind === "all" || x.kind === MK.kind).sort((x, y) => {
     const a = x[MK.sort], b = y[MK.sort]; if (a == null) return 1; if (b == null) return -1;
     return (typeof a === "string" ? a.localeCompare(b) : a - b) * MK.dir; });
   $("#mktable").innerHTML = ins.length ? `<tr>${cols.map(([k, l, n]) => `<th class="sortable${n ? " num" : ""}" onclick="mkSet('sort','${k}')">${l}${MK.sort === k ? (MK.dir > 0 ? " ↑" : " ↓") : ""}</th>`).join("")}</tr>` +
-    rows.map(x => `<tr class="click" onclick="openChart('${esc(x.symbol)}')"><td><b>${esc(x.symbol)}</b> <span class="meta">${KIND[x.kind] || ""}</span></td><td class="num">${fx(x.last, dp(x.last))}</td>
+    rows.map(x => `<tr class="click" onclick="openChart(${js(x.symbol)})"><td><b>${esc(x.symbol)}</b> <span class="meta">${KIND[x.kind] || ""}</span></td><td class="num">${fx(x.last, dp(x.last))}</td>
       <td class="num">${sgn(x.chg_1d, 2, "%")}</td><td class="num">${sgn(x.chg_5d, 2, "%")}</td><td class="num">${sgn(x.chg_20d, 2, "%")}</td><td class="num">${x.atr_pct ?? "—"}</td>
       <td class="num ${x.rsi_d1 >= 70 ? "neg" : x.rsi_d1 <= 30 ? "pos" : ""}">${x.rsi_d1 ?? "—"}</td><td>${arrow(x.trend_d1)}</td><td>${arrow(x.trend_w1)}</td>
       <td class="num">${x.idea_side ? `<span class="tag ${x.idea_side}">${x.idea_side}</span> ${x.idea_score}${x.idea_grade ? `<span class="grade sm" style="background:${css("--g" + x.idea_grade)}">${x.idea_grade}</span>` : ""}` : `<span class="meta">WAIT</span>`}</td></tr>`).join("")
@@ -966,10 +977,10 @@ function renderRisk() {
   if (A && A.rules) {                    // MT5-ийн бодит позиц + санаануудын нэмэлт эрсдэл
     const lim = A.rules.daily_loss_limit || 1, tot = (A.open_risk_usd || 0) + (s.total_risk_usd || 0), sh = 100 * tot / lim;
     $("#riskkpis").innerHTML = kpiHtml([
-      ["Нээлттэй позицын эрсдэл (MT5)", usd(A.open_risk_usd), 100 * (A.open_risk_usd || 0) / lim, `${A.positions} позиц${A.orders ? ` + ${A.orders} захиалга` : ""} · бүх SL цохигдвол`],
+      ["Нээлттэй позицын эрсдэл (MT5)", usd(A.open_risk_usd), 100 * (A.open_risk_usd || 0) / lim, `${A.positions} позиц${A.orders ? ` + ${A.orders} захиалга` : ""} · бүх SL цохигдвол${readAt(A)}`],
       ["Санаанууд нэмбэл", usd(tot), sh, `өдрийн хязгаарын ${sh.toFixed(0)}% · санаануудын эрсдэл ${usd(s.total_risk_usd)}`],
-      ["Өнөөдрийн P/L", sgn(A.day_pnl, 2), null, `equity ${usd(A.equity)} · хязгаар ${usd(lim)}`],
-      ["Хамгийн муу тохиолдол", usd(Math.max(0, A.rules.daily_room - tot)), null, "бүх SL цохигдсоны дараа өдрийн хязгаар хүртэл үлдэх зай"],
+      ["Өнөөдрийн P/L", today(A, sgn(A.day_pnl, 2)), null, `equity ${usd(A.equity)} · хязгаар ${usd(lim)}`],
+      ["Хамгийн муу тохиолдол", today(A, usd(Math.max(0, A.rules.daily_room - tot))), null, "бүх SL цохигдсоны дараа өдрийн хязгаар хүртэл үлдэх зай"],
     ]);
   } else $("#riskkpis").innerHTML = kpiHtml([
     ["Нээлттэй эрсдэл (бүх SL)", `${usd(s.total_risk_usd)} · ${Number(s.total_risk_pct).toFixed(2)}%`, cap ? 100 * s.total_risk_pct / cap : null, cap ? `дээд хязгаар ${Number(cap).toFixed(2)}%${s.scaled ? " · хязгаарт тааруулж бууруулсан" : ""}` : ""],
@@ -980,7 +991,7 @@ function renderRisk() {
   const yes = v => v ? `<span class="pos">✓</span>` : `<span class="neg">✕</span>`;
   $("#rules").innerHTML = `<tr><th>Дүрэм</th><th class="num">Хязгаар</th><th class="num">Одоо</th><th></th></tr>` + [
     ["Өдрийн алдагдал", `${s.daily_limit_pct_used ?? a.daily_loss_limit_pct}% · ${usd(s.daily_loss_limit_usd)}`, `${usd(Math.max(0, -(s.day_pnl_usd || 0)))} алдсан`, remain > 0],
-    ["Нийт алдагдал", `${a.max_loss_pct}% · ${usd(s.max_loss_usd)}`, "баланс " + usd(s.balance), true],
+    ["Нийт алдагдал", `${a.max_loss_pct}% · ${usd(s.max_loss_usd)}`, s.total_room_usd != null ? `шал хүртэл ${usd(Math.max(0, s.total_room_usd))}` : "баланс " + usd(s.balance), s.total_room_usd == null || s.total_room_usd > 0],
     ["Ашгийн зорилт", `${a.profit_target_pct}% · ${usd(s.profit_target_usd)}`, "—", true],
     ["Мэдээний үеийн захиалга", "мэдээ ± 2 минут", `${ideas.filter(i => i.news_lock).length} санаа түгжээтэй`, true],
     ["Дүрэм баталгаажсан эсэх", s.rules_verified === false ? "үгүй (хатуу талаар)" : "тийм", "", s.rules_verified !== false],
@@ -1048,10 +1059,10 @@ function renderRail() {
   const s = (REP && REP.summary) || {}, A = LIVE && LIVE.account;
   if (A && A.rules) {                      // MT5-аас шууд: бодит позицуудын эрсдэл ба 5ers-ийн өдрийн хязгаар
     const lim = A.rules.daily_loss_limit || 0, share = lim ? 100 * (A.open_risk_usd || 0) / lim : 0;
-    $("#rlrisk").innerHTML = `<div class="row"><span class="meta">Өдрийн хязгаар хүртэл</span><b>${usd(A.rules.daily_room)}</b></div>
-      <div class="row"><span class="meta">Нээлттэй эрсдэл (SL хүртэл)</span><span>${usd(A.open_risk_usd)} · ${A.positions} позиц${A.orders ? ` + ${A.orders} захиалга` : ""}</span></div>${meter(share)}
+    $("#rlrisk").innerHTML = `<div class="row"><span class="meta">Өдрийн хязгаар хүртэл</span><b>${today(A, usd(A.rules.daily_room))}</b></div>
+      <div class="row"><span class="meta">Нээлттэй эрсдэл (SL хүртэл)</span><span>${usd(A.open_risk_usd)} · ${A.positions} позиц${A.orders ? ` + ${A.orders} захиалга` : ""}${readAt(A)}</span></div>${meter(share)}
       <div class="row"><span class="meta">Өдрийн хязгаарын хэрэглээ</span><span class="${share >= 90 ? "neg" : share >= 60 ? "warnc" : ""}">${share.toFixed(0)}%</span></div>
-      <div class="row"><span class="meta">Өнөөдрийн P/L</span><span>${sgn(A.day_pnl, 2)}</span></div>
+      <div class="row"><span class="meta">Өнөөдрийн P/L</span><span>${today(A, sgn(A.day_pnl, 2))}</span></div>
       <div class="row"><span class="meta">Equity</span><span>${usd(A.equity)}</span></div>
       ${(A.no_sl || []).length ? `<div class="neg" style="margin-top:4px">⚠ SL-гүй: ${esc(A.no_sl.join(", "))}</div>` : ""}`;
   } else if (REP) {
@@ -1292,12 +1303,44 @@ async function loadList() {
   const pick = names.find(n => n.startsWith("ideas_")) || names[0];
   if (pick) { $("#rep").value = pick; await loadReport(pick); }
   else { $("#sub").textContent = "Тайлан алга — «Шинэ санаа гаргах» дарна уу."; }
-  loadForward();
+  loadForward(); loadPublished();
   refreshLive(true);                 // самбарыг нээхэд MT5 данс ба календарь шууд шинэчлэгдэнэ
 }
 async function loadReport(name) {
   const r = await fetch("/api/report?file=" + encodeURIComponent(name));
   if (r.ok) render(await r.json());
+}
+// Хаагдсан санааны дүн (forward test ба нийтэлсэн санаанд ижил)
+function resultBody(s) {
+  const a = s.all;
+  if (!a || !a.n) return `<div class="empty">Хаагдсан санаа алга — үр дүн цугларах тусам энд гарна.</div>`;
+  const sg = v => (v >= 0 ? "+" : "") + Number(v).toFixed(3), cls = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
+  return `<div class="kpis" style="margin:8px 0">
+        <div class="kpi"><div class="l">Хаагдсан санаа</div><div class="v">${a.n}</div></div>
+        <div class="kpi"><div class="l">Дундаж (зардлын дараа)</div><div class="v ${cls(a.avg_r)}">${sg(a.avg_r)}R</div></div>
+        <div class="kpi"><div class="l">95% итгэлийн завсар</div><div class="v" title="30-аас цөөн хаагдсан санаанд завсар гаргахгүй">${a.n >= 30 && a.ci_low != null ? `[${sg(a.ci_low)}, ${sg(a.ci_high)}]` : "—"}</div></div>
+        <div class="kpi"><div class="l">Эерэг R-тэй</div><div class="v">${(100 * a.win_rate).toFixed(0)}%</div></div></div>
+      <div class="banner" style="margin-top:0">${esc(s.verdict || "")}</div>`;
+}
+// Энэ самбарт нийтэлсэн санаа бүрийн бодит дүн — нийтлэгч компьютер цаг тутам тооцно (python -m fivers_bot published)
+function publishedCard(d) {
+  const s = d && d.summary;
+  if (!s || !s.all) return "";
+  const x = s.exits || {}, n = v => Number(v || 0);
+  const ends = s.all.n ? `<div style="margin-top:8px; font-size:13px"><b>Хэрхэн дууссан:</b> TP1-д хүрсэн ${n(x.WIN)} · SL ${n(x.LOSS)} · цагаар хаагдсан ${n(x.TIME)}</div>` : "";
+  const paper = n(((s.by_mode || {}).paper || {}).n);
+  const note = paper ? `Хаагдсан ${n(s.all.n)} санааны ${paper} нь лот 0 (зөвхөн ажиглах). ` : "";
+  const rest = [`Хүлээгдэж/нээлттэй ${n(s.pending)}`, `биелээгүй ${n(s.expired)}`, s.no_price ? `үнэ хүлээж буй ${n(s.no_price)}` : "",
+    d.time ? `шинэчилсэн ${ago(new Date(d.time))}` : ""].filter(Boolean).join(" · ");
+  return `<h2>Нийтэлсэн санаануудын бодит дүн</h2>${resultBody(s)}${ends}
+    <p class="sub" style="margin:8px 0 0">${esc(d.since || "")}-аас хойш компьютерээс нийтэлсэн санаа бүрийг дараах бодит үнээр шалгаж, спред, шимтгэл, свопыг хассан дүн. Давтагдсан санааг нэг л удаа тоолно. ${note}${rest}</p>`;
+}
+async function loadPublished() {
+  let d = null;
+  try { d = await getJ("/api/published"); } catch (e) { d = null; }
+  const el = $("#ovpub");
+  el.innerHTML = publishedCard(d);
+  el.hidden = !el.innerHTML;
 }
 // Тойм: санаануудын бодит (forward test) үр дүн — санаа гаргах бүрийн дараа сервер шинэчилнэ
 async function loadForward() {
@@ -1311,18 +1354,11 @@ async function loadForward() {
   const cls = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
   const more = `<a href="#perf" onclick="show('perf'); return false;">Дэлгэрэнгүй</a>`;
   const when = d.time ? `шинэчилсэн ${ago(new Date(d.time))}` : "";
-  let body = `<div class="empty">Хаагдсан санаа алга — үр дүн цугларах тусам энд гарна.</div>`;
+  let body = resultBody(s);
   if (a && a.n) {
-    const ci = a.ci_low != null ? `[${sg(a.ci_low)}, ${sg(a.ci_high)}]` : "—";
     const ord = Object.entries(s.by_order || {}).filter(([, v]) => v.n)
       .map(([g, v]) => `${esc(g)}: n=${v.n}, <span class="${cls(v.avg_r)}">${sg(v.avg_r)}R</span>`).join(" · ");
-    body = `<div class="kpis" style="margin:8px 0">
-        <div class="kpi"><div class="l">Хаагдсан санаа</div><div class="v">${a.n}</div></div>
-        <div class="kpi"><div class="l">Дундаж (зардлын дараа)</div><div class="v ${cls(a.avg_r)}">${sg(a.avg_r)}R</div></div>
-        <div class="kpi"><div class="l">95% итгэлийн завсар</div><div class="v">${ci}</div></div>
-        <div class="kpi"><div class="l">Эерэг R-тэй</div><div class="v">${(100 * a.win_rate).toFixed(0)}%</div></div></div>
-      <div class="banner" style="margin-top:0">${esc(s.verdict || "")}</div>`
-      + (ord ? `<div style="margin-top:8px; font-size:13px"><b>Захиалгаар:</b> ${ord}</div>` : "");
+    body += (ord ? `<div style="margin-top:8px; font-size:13px"><b>Захиалгаар:</b> ${ord}</div>` : "");
   }
   el.innerHTML = `<h2>Forward test — санаануудын бодит үр дүн</h2>${body}
     <p class="sub" style="margin:8px 0 0">Хүлээгдэж/нээлттэй: ${s.pending ?? 0} · биелээгүй: ${s.expired ?? 0}${when ? " · " + when : ""} · ${more}</p>`;
@@ -1350,7 +1386,7 @@ async function poll(kind) {
       if (kind === "ideas") {
         if (st.code === 0) await loadList();
         else alert("Бот алдаатай дууслаа — «Лог» дэлгэцийг харна уу.");
-      } else { renderReview(st.result || []); loadForward(); }
+      } else { renderReview(st.result || []); loadForward(); loadPublished(); }
       return;
     }
   } finally { isPolling = false; busy(false); if (MODE.public) { MODE = await getJ("/api/mode"); cooldownTick(); } }
@@ -1477,10 +1513,10 @@ function renderJournal(d) {
     d.entries.map(e => `<tr><td>${esc((e.created_utc || "").slice(0, 16).replace("T", " "))}</td>
       <td><b>${esc(e.symbol)}</b> <span class="tag ${esc(e.side)}">${esc(e.side)}</span></td><td>${e.lots == null ? "—" : Number(e.lots).toFixed(2)}</td>
       <td>${e.entry ?? "—"}</td><td>${e.stop ?? "—"}</td><td>${e.tp1 ?? "—"}</td><td>${e.risk_usd == null ? "—" : usd(e.risk_usd)}</td>
-      <td><select onchange="jset('${e.id}','status',this.value)">${Object.entries(JST).map(([k, v]) => `<option value="${k}"${k === e.status ? " selected" : ""}>${v}</option>`).join("")}</select></td>
-      <td><input type="number" step="any" value="${e.pnl_usd ?? ""}" placeholder="0" onchange="jset('${e.id}','pnl_usd',this.value === '' ? 0 : this.value)"></td>
-      <td><input class="note" type="text" maxlength="300" value="${esc(e.note || "")}" placeholder="яагаад, сэтгэл зүй…" onchange="jset('${e.id}','note',this.value || ' ')"></td>
-      <td><button type="button" onclick="jdel('${e.id}')" title="Устгах">✕</button></td></tr>`).join("");
+      <td><select onchange="jset(${js(e.id)},'status',this.value)">${Object.entries(JST).map(([k, v]) => `<option value="${k}"${k === e.status ? " selected" : ""}>${v}</option>`).join("")}</select></td>
+      <td><input type="number" step="any" value="${e.pnl_usd ?? ""}" placeholder="0" onchange="jset(${js(e.id)},'pnl_usd',this.value === '' ? 0 : this.value)"></td>
+      <td><input class="note" type="text" maxlength="300" value="${esc(e.note || "")}" placeholder="яагаад, сэтгэл зүй…" onchange="jset(${js(e.id)},'note',this.value || ' ')"></td>
+      <td><button type="button" onclick="jdel(${js(e.id)})" title="Устгах">✕</button></td></tr>`).join("");
 }
 
 // ---------------------------------------------------------------- Гүйцэтгэл
@@ -1491,7 +1527,7 @@ async function loadPerf() {
   if (!c) { $("#pfkpis").innerHTML = ""; $("#pfnote").innerHTML = `<div class="banner">Түүхэн тест хийгдээгүй байна: python -m fivers_bot backtest</div>`; return; }
   const br = c.brier || {};
   $("#pfkpis").innerHTML = kpiHtml([
-    ["TP1-д хүрсэн", pc(c.base_win_rate), null, `алдагдалгүй байх босго ${pc(c.breakeven_win_rate)}`],
+    ["TP1-д хүрсэн (олон хоног барихад)", pc(c.base_win_rate), null, `алдагдалгүй байх босго ${pc(c.breakeven_win_rate)}`],
     ["Дундаж өгөөж (зардлын дараа)", `<span class="${c.avg_r >= 0 ? "pos" : "neg"}">${c.avg_r >= 0 ? "+" : ""}${Number(c.avg_r).toFixed(3)}R</span>`, null, `зардал ${c.cost_r}R`],
     ["Шийдэгдсэн санаа", Number(c.resolved).toLocaleString("en-US"), null, `${c.period[0]} … ${c.period[1]}`],
     ["Brier skill (оноо)", br.skill_score_bins == null ? "—" : Number(br.skill_score_bins).toFixed(4), null, "> 0 бол оноо мэдээлэл өгдөг"],
@@ -1527,7 +1563,7 @@ async function loadViews() {
 window.vwSet = v => { VWF = v; renderViews(); };
 function renderViews() {
   const ins = ["all", ...new Set(VW.map(v => v.instrument))].slice(0, 30);
-  $("#rsfilter").innerHTML = ins.map(k => `<button class="chip${VWF === k ? " on" : ""}" onclick="vwSet('${esc(k)}')">${k === "all" ? "Бүгд" : esc(k)}</button>`).join("");
+  $("#rsfilter").innerHTML = ins.map(k => `<button class="chip${VWF === k ? " on" : ""}" onclick="vwSet(${js(k)})">${k === "all" ? "Бүгд" : esc(k)}</button>`).join("");
   const rows = VW.filter(v => VWF === "all" || v.instrument === VWF);
   const link = u => /^https?:\/\//i.test(u || "") ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">эх сурвалж</a>` : "";
   $("#rstable").innerHTML = rows.length ? `<tr><th>Огноо</th><th>Эх сурвалж</th><th>Зэрэг</th><th>Хэрэгсэл</th><th class="num">Зорилт / чиг</th><th>Хугацаа</th><th>Төлөв</th><th>Тэмдэглэл</th></tr>` +
@@ -1638,7 +1674,8 @@ async function loadSources() {
 // ---------------------------------------------------------------- Тохиргоо
 const SETF = [["account.balance", "Баланс ($)", "number", 100], ["account.prev_day_balance", "Өмнөх өдрийн хаалтын баланс ($)", "number", 100, "хоосон = одоогийн баланс"],
   ["account.prev_day_equity", "Өмнөх өдрийн хаалтын equity ($)", "number", 100, "хоосон = одоогийн баланс"], ["risk.max_total_open_risk_pct", "Нийт нээлттэй эрсдэлийн дээд хязгаар (%)", "number", 0.1],
-  ["risk.max_share_of_daily_limit", "Өдрийн хязгаараас ашиглах хувь (0–1)", "number", 0.05], ["risk.risk_pct_by_grade.A", "A үнэлгээний эрсдэл (%)", "number", 0.05],
+  ["risk.max_share_of_daily_limit", "Өдрийн хязгаараас ашиглах хувь (0–1)", "number", 0.05], ["risk.max_share_of_total_room", "Нийт алдагдлын шал хүртэлх зайнаас ашиглах хувь (0–1)", "number", 0.05],
+  ["risk.risk_pct_by_grade.A", "A үнэлгээний эрсдэл (%)", "number", 0.05],
   ["risk.risk_pct_by_grade.B", "B үнэлгээний эрсдэл (%)", "number", 0.05], ["risk.risk_pct_by_grade.C", "C үнэлгээний эрсдэл (%)", "number", 0.05],
   ["selection.ideas", "Гаргах санааны тоо", "number", 1], ["selection.min_score", "Хамгийн бага оноо", "number", 1], ["selection.max_pair_correlation", "Зөвшөөрөх дээд корреляци", "number", 0.05],
   ["technical.price_source", "Үнийн эх сурвалж", ["auto", "mt5", "yahoo"]]];

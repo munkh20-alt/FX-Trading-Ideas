@@ -12,6 +12,7 @@ import pandas as pd
 
 from . import chart as chartm
 from . import indicators as ind
+from .consensus import views_of
 from .errtext import safe
 
 
@@ -111,13 +112,8 @@ def sources(root: str) -> list:
     from . import data as dm
     cache = os.path.join(root, "cache")
     cot = sorted(glob.glob(os.path.join(cache, "cot_norm_*.parquet")), key=os.path.getmtime)
-    views, newest = [], None
-    try:
-        with open(os.path.join(root, "views", "bank_views.json"), encoding="utf-8") as fh:
-            views = json.load(fh).get("views", [])
-        newest = max((v.get("published", "") for v in views), default=None)
-    except (OSError, ValueError):
-        pass
+    views = views_of(root)
+    newest = max((v["published"] for v in views), default=None)
 
     def created(name):
         try:
@@ -196,6 +192,7 @@ def sources(root: str) -> list:
 EDITABLE = {
     ("account", "balance"): (100, 1e8), ("account", "prev_day_balance"): (0, 1e8), ("account", "prev_day_equity"): (0, 1e8),
     ("risk", "max_total_open_risk_pct"): (0.1, 10), ("risk", "max_share_of_daily_limit"): (0.05, 1),
+    ("risk", "max_share_of_total_room"): (0.05, 1),
     ("selection", "ideas"): (1, 12), ("selection", "min_score"): (0, 100), ("selection", "max_pair_correlation"): (0.3, 1),
     ("technical", "price_source"): ("auto", "mt5", "yahoo"),
 }

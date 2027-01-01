@@ -167,14 +167,23 @@ def fetch_live(ticker: str):
 def fetch_h1_since(ticker: str, start: pd.Timestamp, source: Optional[str] = None) -> pd.DataFrame:
     """start-аас хойшх H1 лаа. Хоосон байж болно (санаа үүссэнээс хойш лаа гараагүй).
     source="yahoo" — санаа Yahoo-ийн үнээр гарсан бол (MT5-аас өмнөх тайлан) шалгалтыг ч Yahoo-гоор хийнэ: фьючерс
-    (ES=F г.м.) ба брокерын CFD-ийн үнийн зөрүү SL/TP-д хүрсэн эсэхийг гажуудуулахаас сэргийлнэ."""
+    (ES=F г.м.) ба брокерын CFD-ийн үнийн зөрүү SL/TP-д хүрсэн эсэхийг гажуудуулахаас сэргийлнэ. Мөн адил source="mt5" —
+    зөвхөн MT5-аас; терминал хаалттай бол хоосон (дараа шалгана)."""
     start = to_utc(start)
     # Yahoo өдрийн нарийвчлалтай start авдаг; өнөөдрийг өгвөл "start > end" алдаа гаргана
     day_before = (start - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
     try:
         if source == "yahoo":
-            df = _history(ticker, start=day_before, interval="1h") if "/" not in ticker else _ratio_history(
-                ticker, start=day_before, interval="1h")
+            # Yahoo фьючерсийн сүүлийн хэдхэн хоногийг заримдаа хоосон буцаадаг → дор хаяж 2 долоо хоног асуугаад доор шүүнэ
+            since = min(day_before, (pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=14)).strftime("%Y-%m-%d"))
+            df = _history(ticker, start=since, interval="1h") if "/" not in ticker else _ratio_history(
+                ticker, start=since, interval="1h")
+        elif source == "mt5":
+            _mt5_config()
+            sym = _MT5["map"].get(ticker)
+            df = _mt5_history(sym, start=day_before, interval="1h") if sym and _MT5["source"] != "yahoo" else None
+            if df is None:
+                return pd.DataFrame(columns=OHLC)
         else:
             df = _fetch(ticker, start=day_before, interval="1h")
     except DataError:

@@ -3,7 +3,8 @@
   * Дохио: research-ийн түүврийн хэрэгсэл бүрийн шилдэг санаа (H4 хаалт бүрт), биелэлт/гарах цагтайгаар.
   * Сонголт: стратегийн профайл → EV шүүлтүүр → эрэмбэ (EV эсвэл оноо) → валют/төрлийн хязгаар (нээлттэй позицыг
     тооцно), нэг символд нэг позиц.
-  * EV: зөвхөн тухайн агшнаас ӨМНӨ хаагдсан түүхэн санаануудаас (төрөл × захиалга × барих дүрэм) — ирээдүй рүү харахгүй.
+  * EV: зөвхөн тухайн агшнаас ӨМНӨ хаагдсан түүхэн санаануудаас — ирээдүй рүү харахгүй. Өдөртөө хаадаг төрөлд төрөл × захиалга,
+    хугацааны хязгааргүй төрөлд (металл) төрлийн нийт дүн ба хэрэгсэл+чиглэлийн дүн хоёрын муугаар (амьд ботынхтой ижил).
   * Эрсдэл: 5ers өдрийн хязгаар (3%, Нью-Йоркийн 17:00 = серверийн өдөр), нийт 10%, нээлттэй эрсдэлийн дээд хязгаар,
     өдрийн үлдэгдлийн max_share, drawdown throttle, нээлттэй позицуудын SL эрсдэлийг хасна. LIMIT захиалга биелэх
     хүртэл (эсвэл хугацаа дуустал) төсвийг эзэлнэ.
@@ -23,6 +24,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+from .research import BLOCK_WEEKS, MIN_CELL
 from .strategy import grade_from_ev
 
 QUOTE = ("USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD")
@@ -143,7 +145,7 @@ class _Seg:
         ckey = ("seg", _token(df), tuple(sorted(rules)))
         if ckey in _CACHE:
             self.t, self.k, self.y = _CACHE[ckey]
-            self.i, self.st = 0, {}
+            self.i, self.st, self.wk, self.memo = 0, {}, {}, {}
             return
         ev = []
         for rule in rules:
@@ -152,10 +154,12 @@ class _Seg:
                 continue
             y = net_r(df, rule)
             ok = y.notna() & df[xcol].notna() & ~df["unfilled"]
-            key = df.kind + "|" + df.order + "|" + rule
-            ev.append(pd.DataFrame({"t": df.loc[ok, xcol], "k": key[ok], "y": y[ok]}))
+            keys = [df.kind + "|" + df.order + "|" + rule]
+            if not rule.endswith("_n0"):
+                keys += [df.kind + "|*|" + rule, df.symbol + "|" + df.side.astype(int).astype(str) + "|" + rule]
+            ev += [pd.DataFrame({"t": df.loc[ok, xcol], "k": key[ok], "y": y[ok]}) for key in keys]
         self.ev = pd.concat(ev).sort_values("t").reset_index(drop=True) if ev else pd.DataFrame(columns=["t", "k", "y"])
-        self.i, self.st = 0, {}
+        self.i, self.st, self.wk, self.memo = 0, {}, {}, {}
         self.t = _secs(self.ev["t"]) if len(self.ev) else np.array([])
         self.k = self.ev["k"].astype(str).to_numpy() if len(self.ev) else np.array([])
         self.y = self.ev["y"].to_numpy(float) if len(self.ev) else np.array([])
@@ -167,15 +171,41 @@ class _Seg:
             k, y = self.k[self.i], float(self.y[self.i])
             n, s, q = self.st.get(k, (0, 0.0, 0.0))
             self.st[k] = (n + 1, s + y, q + y * y)
+            w = self.wk.setdefault(k, {}).setdefault(int(self.t[self.i] // (7 * 86400)), [0, 0.0])
+            w[0], w[1] = w[0] + 1, w[1] + y
             self.i += 1
 
-    def ev_of(self, key: str):
-        n, s, q = self.st.get(key, (0, 0.0, 0.0))
-        if n < MIN_SEG_N:
+    def _se(self, key: str) -> float:
+        """Хараат бус гэж үзсэн, долоо хоногоор ба BLOCK_WEEKS-ийн блокоор бүлэглэсэн стандарт алдааны их нь: давхцсан
+        арилжаа шинэ нотолгоо болохгүй."""
+        n, s, q = self.st[key]
+        out = math.sqrt(max(0.0, q / n - (s / n) ** 2) / n)
+        for size in (1, BLOCK_WEEKS):
+            g = {}
+            for w, (c, y) in self.wk[key].items():
+                b = g.setdefault(w // size, [0, 0.0])
+                b[0], b[1] = b[0] + c, b[1] + y
+            m = [y / c for c, y in g.values()]
+            if len(m) > 2:
+                out = max(out, float(np.std(m, ddof=1)) / math.sqrt(len(m)))
+        return out
+
+    def ev_of(self, key: str, min_n: Optional[int] = None):
+        n, s, _ = self.st.get(key, (0, 0.0, 0.0))
+        if n < (MIN_SEG_N if min_n is None else min_n):
             return None, None, n
-        m = s / n
-        sd = math.sqrt(max(0.0, q / n - m * m))
-        return m, m - 1.96 * sd / math.sqrt(n), n
+        if self.memo.get(key, (None,))[0] != n:
+            self.memo[key] = (n, s / n - 1.96 * self._se(key))
+        return s / n, self.memo[key][1], n
+
+    def gate(self, row, rule: str):
+        """Амьд ботын EV шүүлтүүрийн (__main__._attach_costs_ev) дундаж ба доод хязгаар."""
+        if rule.endswith("_n0"):
+            return self.ev_of(f"{row.kind}|{row.order}|{rule}")
+        a, b = self.ev_of(f"{row.kind}|*|{rule}"), self.ev_of(f"{row.symbol}|{int(row.side)}|{rule}", MIN_CELL)
+        if a[0] is None or b[0] is None:
+            return None, None, a[2]
+        return min(a[0], b[0]), min(a[1], b[1]), a[2]
 
 
 def simulate(df: pd.DataFrame, cfg: dict, variant: dict, start=None, end=None, stop_on_rules: bool = False) -> dict:
@@ -259,7 +289,7 @@ def simulate(df: pd.DataFrame, cfg: dict, variant: dict, start=None, end=None, s
             if row.symbol in held or not _allowed(row, profiles):
                 continue
             rule = _rule_for(row.kind, profiles)
-            ev, ev_low, n = seg.ev_of(f"{row.kind}|{row.order}|{rule}")
+            ev, ev_low, n = seg.gate(row, rule)
             if variant.get("ev_gate", True) and (ev is None or ev <= 0 or ev_low is None or ev_low <= 0):
                 continue
             grade = grade_from_ev(ev, ev_low) if variant.get("sizing", "ev") == "ev" else _score_grade(row.score)

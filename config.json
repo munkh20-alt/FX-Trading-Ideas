@@ -22,6 +22,8 @@
     },
     "max_total_open_risk_pct": 2.5,
     "max_share_of_daily_limit": 0.5,
+    "max_share_of_total_room": 0.5,
+    "_total_room_note": "2027-01-01: нийт нээлттэй эрсдэл (хуучин + шинэ) ≤ equity-ээс нийт алдагдлын шал (эхний баланс − max_loss_pct) хүртэлх зайн энэ хэсэг. SL-гүй позиц байхад шинэ лот 0.",
     "lot_step": 0.01,
     "min_lot": 0.01,
     "max_lot_by_kind": {

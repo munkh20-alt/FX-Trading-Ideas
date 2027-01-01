@@ -467,6 +467,9 @@ def api_get(path: str, q: dict, public: bool = False):
     if path == "/api/forward":          # сүүлийн forward-test тойм (санаа гаргах бүрийн дараа шинэчлэгдэнэ)
         from .review import load_summary
         return _r(200, load_summary(os.path.dirname(REPORTS)))
+    if path == "/api/published":        # нийтийн самбарт гарсан санааны бодит дүн (хувийн мэдээлэлгүй)
+        from .review import load_published
+        return _r(200, load_published(os.path.dirname(REPORTS)))
     if path == "/api/journal":
         return _r(200, _journal_payload())
     if path == "/api/chart":
@@ -489,14 +492,13 @@ def api_get(path: str, q: dict, public: bool = False):
                 out[key] = None
         return _r(200, out)
     if path == "/api/views":
-        from .consensus import source_tier
+        from .consensus import source_tier, views_of
+        views = views_of(HERE)
         try:
-            with open(os.path.join(HERE, "views", "bank_views.json"), encoding="utf-8") as fh:
-                views = json.load(fh).get("views", [])
             with open(os.path.join(HERE, "config.json"), encoding="utf-8") as fh:
                 tiers = json.load(fh).get("institutional", {}).get("source_tiers")
         except (OSError, ValueError):
-            views, tiers = [], None
+            tiers = None
         for v in views:
             try:
                 t = source_tier(v.get("source", ""), tiers)

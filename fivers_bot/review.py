@@ -21,10 +21,13 @@ from .data import DataError, fetch_h1_since
 EXPIRY_HOURS = 120  # 5 хоног
 NY = "America/New_York"
 RESOLVED = ("WIN", "LOSS", "TIME")
+MIN_CI = 30                         # үүнээс цөөн хаагдсан санаанд итгэлийн завсар, дүгнэлт гаргахгүй
 FINAL = RESOLVED + ("EXPIRED",)     # дахин өөрчлөгдөхгүй үр дүн → кэшлэнэ (дараагийн шалгалтад үнэ дахин татахгүй)
 REVIEW_VERSION = 2                  # simulate/apply_cost/давхардлын дүрэм өөрчлөгдвөл нэмэгдүүлнэ → хуучин кэш хүчингүй
 CACHE_FILE = "review_cache.json"    # cache/ доторх: хаагдсан санааны үр дүн
 SUMMARY_FILE = "forward_test.json"  # cache/ доторх: сүүлийн forward-test тойм (самбарын «Тойм» карт)
+LEDGER = os.path.join("deploy", "published", "ledger.jsonl")     # нийтэлсэн тайлан бүр нэг мөр (tools/publish_local.py нэмнэ)
+PUBLISHED_FILE = "published_test.json"                           # cache/ доторх: нийтэлсэн санааны дүн (нийтийн самбарт ч гарна)
 
 
 def intraday(idea: dict) -> bool:
@@ -163,28 +166,63 @@ def _cache_save(path: Optional[str], rows: List[dict]) -> None:
         pass
 
 
+def _instruments(root: str) -> Dict[str, dict]:
+    try:
+        with open(os.path.join(root, "config.json"), encoding="utf-8") as fh:
+            cfg = json.load(fh)
+        return {i["symbol"]: i for i in cfg["instruments"] + cfg.get("excluded_instruments", [])}
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+def _read_reports(report_dir: str):
+    for f in sorted(glob.glob(os.path.join(report_dir, "ideas_*.json"))):
+        try:
+            with open(f, encoding="utf-8") as fh:
+                yield os.path.basename(f), json.load(fh)
+        except (OSError, ValueError):
+            continue
+
+
+def _read_ledger(path: str) -> list:
+    """[(тайлангийн нэр, тайлан)] гарсан цагийн дарааллаар — бүртгэлийн дутуу бичигдсэн мөрийг алгасна."""
+    out = []
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            lines = fh.read().splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        try:
+            x = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(x, dict) and x.get("created_utc") and isinstance(x.get("ideas"), list):
+            out.append((str(x.get("report")), x))
+    return sorted(out, key=lambda p: p[1]["created_utc"])
+
+
 def review_all(report_dir: str, fetch=None, cache_path: Optional[str] = None) -> List[dict]:
     """Бүх бодит тайлангийн санааг (лоттой + зөвхөн ажиглах) цаг хугацааны дарааллаар шалгана. fetch — тестэд.
     cache_path — өгвөл хаагдсан (WIN/LOSS/TIME/EXPIRED) санааг дахин шалгахгүй: зөвхөн шинэ, хүлээгдэж/нээлттэй
     байгаа санааны үнийг татна (тайлан олшрох тусам удаашрахгүй — санаа гаргах бүрийн дараа автоматаар ажиллана)."""
+    rows = _review(_read_reports(report_dir), _instruments(os.path.dirname(os.path.abspath(report_dir))), fetch, cache_path)
+    try:
+        from . import storage
+        storage.save_reviews(rows)
+    except Exception:  # noqa: BLE001
+        pass
+    return rows
+
+
+def _review(reports, inst_by: Dict[str, dict], fetch=None, cache_path: Optional[str] = None) -> List[dict]:
     fetch = fetch or fetch_h1_since
-    files = sorted(glob.glob(os.path.join(report_dir, "ideas_*.json")))
     known = _cache_load(cache_path)
     rows = []
-    try:
-        with open(os.path.join(os.path.dirname(os.path.abspath(report_dir)), "config.json"), encoding="utf-8") as fh:
-            cfg = json.load(fh)
-        inst_by = {i["symbol"]: i for i in cfg["instruments"] + cfg.get("excluded_instruments", [])}
-    except (OSError, ValueError, KeyError):
-        inst_by = {}
     busy_until: Dict[tuple, Optional[pd.Timestamp]] = {}   # (символ, чиглэл) → өмнөх санаа дуусах цаг (None = идэвхтэй)
     cache: Dict[tuple, pd.DataFrame] = {}
-    for f in files:
-        try:
-            with open(f, encoding="utf-8") as fh:
-                rep = json.load(fh)
-        except (OSError, ValueError):
-            continue
+    done = pd.Timestamp.now(tz="UTC") - pd.Timedelta(hours=1)      # сүүлийн дууссан H1 лаа энэ үеэс өмнө эхэлсэн
+    for name, rep in reports:
         if rep.get("synthetic"):
             continue
         created = pd.Timestamp(rep["created_utc"])
@@ -193,25 +231,26 @@ def review_all(report_dir: str, fetch=None, cache_path: Optional[str] = None) ->
             k = (idea["symbol"], idea["side"])
             if k in busy_until and (busy_until[k] is None or created < busy_until[k]):
                 continue                                     # өмнөх тайлангийн ижил санаа идэвхтэй — давхар тоолохгүй
-            old = known.get(_row_key(os.path.basename(f), idea["symbol"], idea["side"]))
+            old = known.get(_row_key(name, idea["symbol"], idea["side"]))
             if old and old.get("status") in FINAL:
                 rows.append(old)
                 busy_until[k] = _end_time(old, created)
                 continue
-            base = {"file": os.path.basename(f), "symbol": idea["symbol"], "side": idea["side"],
+            base = {"file": name, "symbol": idea["symbol"], "side": idea["side"],
                     "grade": idea.get("grade"), "ev_grade": idea.get("ev_grade") or "", "score": idea.get("score"),
                     "kind": idea.get("kind"), "order_type": idea.get("order_type"), "setup": idea.get("setup"),
                     "paper": not idea.get("lots"), "intraday": intraday(idea), "expected_r": idea.get("expected_r"),
                     "created": str(created)}
             # Санаа гарсан үнийн эх сурвалжаар шалгана (MT5-аас өмнөх тайланд price_source байхгүй = Yahoo)
-            src = "yahoo" if idea.get("price_source", "yahoo") == "yahoo" else None
-            base["price_source"] = src or "mt5"
+            src = "yahoo" if idea.get("price_source", "yahoo") == "yahoo" else "mt5"
+            base["price_source"] = src
             try:
-                ck = (idea["ticker"], created.floor("D"), src)
+                ck = (idea["ticker"], src)              # тайлангууд цагийн дарааллаар: анхны татсан үе дараагийнхыг ч хамарна
                 if ck not in cache:
                     cache[ck] = fetch(idea["ticker"], created.floor("D"), src)
                 h1 = cache[ck]
-                h1 = h1[h1.index > created] if h1 is not None and len(h1) else h1
+                # Дуусаагүй цагийн лаагаар шийдэхгүй: дүн нэг л удаа хадгалагдана (кэш), тэр цагтаа SL/TP хүрч болно
+                h1 = h1[(h1.index > created) & (h1.index <= done)] if h1 is not None and len(h1) else h1
             except (DataError, Exception) as e:  # noqa: BLE001
                 rows.append({**base, "status": f"ERROR: {e}", "r": 0.0})
                 busy_until[k] = created
@@ -220,12 +259,34 @@ def review_all(report_dir: str, fetch=None, cache_path: Optional[str] = None) ->
             rows.append({**base, **res})
             busy_until[k] = _end_time(res, created)
     _cache_save(cache_path, rows)
-    try:
-        from . import storage
-        storage.save_reviews(rows)
-    except Exception:  # noqa: BLE001
-        pass
     return rows
+
+
+def review_published(root: str, fetch=None) -> dict:
+    """Энэ компьютерээс нийтэлсэн санаа бүрийн (байнгын бүртгэл, LEDGER) бодит дүн. Хувийн forward test, баазад хольж бичихгүй.
+    GitHub Actions-ийн нөөц нийтлэл (компьютер унтраалттай үед) бүртгэгдэхгүй."""
+    reports = _read_ledger(os.path.join(root, LEDGER))
+    rows = _review(reports, _instruments(root), fetch, os.path.join(root, "cache", "published_cache.json"))
+    d = {"time": pd.Timestamp.now(tz="UTC").isoformat(), "since": min((r["created_utc"][:10] for _, r in reports), default=None),
+         "reports": len(reports), "summary": summarize(rows)}
+    try:
+        _atomic_json(os.path.join(root, "cache", PUBLISHED_FILE), d)
+    except OSError:
+        pass
+    return {**d, "rows": rows}
+
+
+def _load(path: str) -> dict:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def load_published(root: str) -> dict:
+    return _load(os.path.join(root, "cache", PUBLISHED_FILE))
 
 
 def save_summary(root: str, summary: dict) -> None:
@@ -238,12 +299,7 @@ def save_summary(root: str, summary: dict) -> None:
 
 
 def load_summary(root: str) -> dict:
-    try:
-        with open(os.path.join(root, "cache", SUMMARY_FILE), encoding="utf-8") as fh:
-            d = json.load(fh)
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return _load(os.path.join(root, "cache", SUMMARY_FILE))
 
 
 def refresh(root: str, fetch=None) -> dict:
@@ -254,13 +310,13 @@ def refresh(root: str, fetch=None) -> dict:
     return {"rows": rows, "summary": s}
 
 
-def summary_line(s: dict) -> str:
+def summary_line(s: dict, title: str = "Forward test") -> str:
     """Нэг мөр: «Forward test: 50 хаагдсан, дундаж +0.327R (95%: -0.056…+0.709) — дүгнэлт»."""
     a = s.get("all") or {}
     if not a.get("n"):
-        return f"Forward test: хаагдсан санаа алга (хүлээгдэж/нээлттэй {s.get('pending', 0)})."
-    ci = f" (95%: {a['ci_low']:+.3f}…{a['ci_high']:+.3f})" if a.get("ci_low") is not None else ""
-    return f"Forward test: {a['n']} хаагдсан, дундаж {a['avg_r']:+.3f}R{ci} — {s.get('verdict', '')}"
+        return f"{title}: хаагдсан санаа алга (хүлээгдэж/нээлттэй {s.get('pending', 0)})."
+    ci = f" (95%: {a['ci_low']:+.3f}…{a['ci_high']:+.3f})" if a["n"] >= MIN_CI and a.get("ci_low") is not None else ""
+    return f"{title}: {a['n']} хаагдсан, дундаж {a['avg_r']:+.3f}R{ci} — {s.get('verdict', '')}"
 
 
 def _stats(rs: List[dict]) -> dict:
@@ -271,6 +327,11 @@ def _stats(rs: List[dict]) -> dict:
     avg = sum(r) / n
     sd = math.sqrt(sum((v - avg) ** 2 for v in r) / (n - 1)) if n > 1 else 0.0
     se = sd / math.sqrt(n) if n > 1 else None
+    days: Dict[str, float] = {}                       # нэг өдрийн санаанууд нэг хөдөлгөөнөөс хамаардаг → өдрөөр бүлэглэсэн алдаа
+    for x, v in zip(rs, r):
+        days[str(x.get("created"))[:10]] = days.get(str(x.get("created"))[:10], 0.0) + v - avg
+    if len(days) > 1:
+        se = max(se, math.sqrt(sum(v * v for v in days.values()) * len(days) / (len(days) - 1)) / n)
     wins = sum(1 for x in rs if x["r"] > 0)
     return {"n": n, "wins": wins, "win_rate": round(wins / n, 3), "avg_r": round(avg, 3), "total_r": round(sum(r), 2),
             "ci_low": round(avg - 1.96 * se, 3) if se is not None else None,
@@ -282,7 +343,10 @@ def summarize(rows: List[dict]) -> dict:
     байвал давуу тал БАТЛАГДААГҮЙ гэсэн үг (жижиг түүвэрт ихэнхдээ ийм байна)."""
     done = [x for x in rows if x.get("status") in RESOLVED]
     out = {"all": _stats(done), "pending": sum(1 for x in rows if x.get("status") in ("PENDING", "OPEN")),
-           "expired": sum(1 for x in rows if x.get("status") == "EXPIRED")}
+           "expired": sum(1 for x in rows if x.get("status") == "EXPIRED"),
+           "exits": {k: sum(1 for x in done if x["status"] == k) for k in RESOLVED},
+           # Үнэ нь хараахан алга: зах зээл хаалттай, эсвэл брокерын үнээр гарсан санаанд MT5 хаалттай (fetch_h1_since)
+           "no_price": len({(x.get("symbol"), x.get("side")) for x in rows if x.get("status") == "NO_DATA"})}
     for key, fn in (("by_kind", lambda x: x.get("kind") or "?"), ("by_order", lambda x: x.get("order_type") or "?"),
                     ("by_ev_grade", lambda x: x.get("ev_grade") or "—"),
                     ("by_mode", lambda x: "paper" if x.get("paper") else "lots")):
@@ -291,7 +355,7 @@ def summarize(rows: List[dict]) -> dict:
             groups.setdefault(fn(x), []).append(x)
         out[key] = {g: _stats(v) for g, v in sorted(groups.items())}
     a = out["all"]
-    if a["n"] < 30:
+    if a["n"] < MIN_CI:
         out["verdict"] = f"Түүвэр бага ({a['n']} хаагдсан) — дүгнэлт хийхэд дор хаяж 30–50 хэрэгтэй."
     elif a.get("ci_low") is not None and a["ci_low"] > 0:
         out["verdict"] = "Зардлын дараах дундаж R-ийн 95% доод хязгаар эерэг — forward test давуу тал харуулж байна."

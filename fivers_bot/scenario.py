@@ -4,6 +4,7 @@
 import math
 from typing import Optional
 
+from .review import intraday
 from .risk import DEFAULT_MAX_LOT, FX_CONTRACT, usd_per_unit
 from .strategy import grade_of
 
@@ -70,6 +71,18 @@ def prob(rr: float, base: Optional[float], rr_base: float = 2.0, curve: Optional
     return None if p is None else round(max(0.01, min(0.95, p)), 4)
 
 
+def hit_prob(tp: Optional[dict], rr: float) -> Optional[float]:
+    """T×R зорилтод хүрсэн хэмжсэн хувь (research.day_exit, held_cells). Цэгүүдийн хооронд шугаман, хэмжсэн хүрээнээс
+    гадуур төгсгөлийн утгаар."""
+    if not tp or rr <= 0:
+        return None
+    pts = sorted((float(k), float(v)) for k, v in tp.items())
+    if rr <= pts[0][0] or rr >= pts[-1][0]:
+        return pts[0][1] if rr <= pts[0][0] else pts[-1][1]
+    (a, pa), (b, pb) = next((x, y) for x, y in zip(pts, pts[1:]) if x[0] <= rr <= y[0])
+    return round(pa + (rr - a) / (b - a) * (pb - pa), 4)
+
+
 def base_2r(cal: Optional[dict], kind: str, curve: Optional[dict] = None) -> Optional[float]:
     """2R зорилтод хүрэх суурь хувь. Түүхэн тестийн TP1 нь одоо хувьсах R:R-тэй тул, муруй байвал түүний 2R цэгийг
     хэрэгслийн төрлийн харьцангуй үр дүнгээр (төрлийн хувь / нийт хувь) засаж авна."""
@@ -86,7 +99,8 @@ def recalc(report: dict, cfg: dict, settings: dict, cal: Optional[dict] = None, 
     acc, rk = cfg["account"], cfg["risk"]
     s = settings or {}
     bal = float(s.get("balance") or report.get("summary", {}).get("balance") or acc["balance"])
-    cap_pct = float(s.get("total_risk_pct") or report.get("summary", {}).get("open_risk_cap_pct") or rk["max_total_open_risk_pct"])
+    had = report.get("summary", {}).get("open_risk_cap_pct")        # 0 = тайлангийн үед төсөв үлдээгүй (заагаагүй гэсэн үг биш)
+    cap_pct = float(s.get("total_risk_pct") or (rk["max_total_open_risk_pct"] if had is None else had))
     per_trade = float(s["risk_per_trade_pct"]) if s.get("risk_per_trade_pct") else None
     min_tp = float(s.get("min_tp_pips") or 0)
     min_rr = float(s.get("min_rr") or 0)
@@ -135,7 +149,10 @@ def recalc(report: dict, cfg: dict, settings: dict, cal: Optional[dict] = None, 
             if order.index(grade1) < order.index(d["grade"]):   # анхны үнэлгээний таазыг (банкны эсрэг, мэдээ) хадгална
                 grade1 = d["grade"]
         base = base_2r(cal, d["kind"], curve) if cal else d.get("hist_win_rate")
-        p0, p1 = prob(rr0, base, 2.0, curve), prob(rr1, base, 2.0, curve)
+        if intraday(d) or d.get("tp_hit"):       # хэмжсэн хувь; өдөртөө хаадаг санаанд олон хоног барих муруй тохирохгүй
+            p0, p1 = hit_prob(d.get("tp_hit"), rr0), hit_prob(d.get("tp_hit"), rr1)
+        else:
+            p0, p1 = prob(rr0, base, 2.0, curve), prob(rr1, base, 2.0, curve)
         # Санаа бүрийн бодит зардал (__main__._attach_costs_ev-тэй ижил): спред+гулсалт, шимтгэл, своп
         # cost_r (орох зардал, research-тэй ижил: спред+гулсалт+MARKET нэмэлт+шимтгэл) байвал түүгээр
         slip = float(cfg.get("costs", {}).get("slippage_r", 0.01))
@@ -163,9 +180,10 @@ def recalc(report: dict, cfg: dict, settings: dict, cal: Optional[dict] = None, 
     # Эрсдэлийн хуваарилалт — зөвхөн лот тооцох боломжтой, хасагдаагүй мөрүүдийн дунд
     if rk.get("require_positive_ev", False):           # хатуу EV шүүлтүүр — тооцоолуурт ч мөрдөнө
         floor = float(rk.get("min_expected_r", 0.0))
-        for r in rows:
+        strict = not rk.get("allow_low_evidence", False)
+        for r, d in zip(rows, report["ideas"]):
             ev_r = r["new"]["ev_r"]
-            if not r["excluded"] and (ev_r is None or ev_r <= floor):
+            if not r["excluded"] and (ev_r is None or ev_r <= floor or (strict and d.get("evidence") == "LOW")):
                 r["ev_gated"] = True
                 r["notes"].append("Хүлээгдэх өгөөж сөрөг/батлагдаагүй (EV ≤ 0) — лот 0, зөвхөн ажиглах")
     active = [r for r in rows if not r["excluded"] and not r.get("ev_gated") and r["vpp"] and r["sl_dist"] > 0]
@@ -173,7 +191,7 @@ def recalc(report: dict, cfg: dict, settings: dict, cal: Optional[dict] = None, 
         pct = per_trade if per_trade is not None else float(rk["risk_pct_by_grade"].get(r["new"]["grade"], 0.0))
         r["new"]["risk_pct"] = pct * (1.0 if r["contract_verified"] else unv_factor)
     total = sum(r["new"]["risk_pct"] for r in active)
-    scale = cap_pct / total if total > cap_pct > 0 else 1.0
+    scale = cap_pct / total if total > cap_pct else 1.0
     for r in rows:
         n, b = r["new"], r["base"]
         if r not in active:

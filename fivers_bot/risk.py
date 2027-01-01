@@ -76,6 +76,41 @@ def daily_budget(acc: dict) -> dict:
             "used_usd": round(used, 2), "remaining_usd": max(0.0, limit - used), "rules_verified": verified}
 
 
+def total_room(acc: dict) -> float:
+    """Equity нийт алдагдлын шал (эхний баланс − max_loss_pct) хүртэл хэдэн $ унаж болох. Сөрөг = шал аль хэдийн цоорсон.
+    Эхний баланс, equity-г MT5-аас (хаалттай бол сүүлд уншсанаар); огт уншаагүй бол тохиргооны балансаар."""
+    bal = float(acc["balance"])
+    init = float(acc.get("initial_balance") or bal)
+    eq = next((float(acc[k]) for k in ("equity", "last_equity") if acc.get(k) is not None), bal)
+    return eq - init * (1.0 - float(acc.get("max_loss_pct", 10.0)) / 100)
+
+
+def risk_cap(acc: dict, rk: dict) -> tuple:
+    """(шинэ санаануудад өгч болох нийт эрсдэл $, 0 бол шалтгаан). Гурван хязгаарын хамгийн бага нь: нээлттэй эрсдэлийн
+    дээд хувь, өнөөдрийн үлдсэн төсвийн хэсэг, нийт алдагдлын шал хүртэлх зайн хэсэг. Үүнээс нээлттэй позиц/захиалгын SL
+    хүртэлх эрсдэлийг хасна. SL-гүй (эсвэл эрсдэл нь тооцогдоогүй) позиц байхад алдагдлын дээд хэмжээ мэдэгдэхгүй тул 0."""
+    unknown = list(acc.get("positions_without_sl") or []) + list(acc.get("positions_unmeasured") or [])
+    if unknown:
+        return 0.0, (f"SL-гүй позиц/захиалга байна ({', '.join(unknown[:5])}) — хэдийг алдаж болох нь тодорхойгүй тул SL "
+                     "тавих хүртэл шинэ лот гаргахгүй")
+    existing = max(0.0, float(acc.get("existing_open_risk_usd") or 0.0))
+    room = total_room(acc)
+    limits = {"open": float(acc["balance"]) * rk["max_total_open_risk_pct"] / 100,
+              "day": daily_budget(acc)["remaining_usd"] * rk["max_share_of_daily_limit"],
+              "total": room * float(rk.get("max_share_of_total_room", 0.5))}
+    tight = min(limits, key=limits.get)
+    usd = max(0.0, (limits[tight] - existing) * dd_factor(acc, rk))
+    if usd > 0:
+        return usd, ""
+    if tight == "total":
+        return 0.0, (f"Нийт алдагдлын {float(acc.get('max_loss_pct', 10.0)):g}%-ийн шал хүртэл ${max(0.0, room):,.0f} үлдсэн"
+                     + (f", нээлттэй позицуудын эрсдэл ${existing:,.0f}" if existing > 0 else "") + " — шинэ арилжаа хийхгүй")
+    if existing > 0:
+        return 0.0, (f"Нээлттэй позицуудын SL хүртэлх эрсдэл (${existing:,.0f}) шинэ арилжааны төсвийг бүрэн ашигласан — "
+                     "эхлээд одоогийн позицуудаа хаах/SL-ээ ойртуулах хүртэл шинэ арилжаа хийхгүй")
+    return 0.0, "Өдрийн алдагдлын төсөв дууссан — өнөөдөр шинэ арилжаа хийхгүй"
+
+
 def dd_factor(acc: dict, rk: dict) -> float:
     """Drawdown throttle: өдрийн хязгаарын хэрэглээ өсөх тусам шинэ эрсдэлийг шугаман бууруулна;
     хязгаарын dd_throttle_at (0.75) хэсэгт хүрвэл 0 (шинэ арилжаа хийхгүй)."""
@@ -141,12 +176,7 @@ def allocate(ideas: List[Idea], cfg: dict, inst_by_symbol: dict, rates: Dict[str
     bal = float(acc["balance"])
     budget = daily_budget(acc)
     daily_limit = budget["limit_usd"]
-    # Нээлттэй нийт эрсдэл ≤ max_total_open_risk_pct ба өнөөдрийн ҮЛДСЭН алдагдлын төсвийн max_share хэсэг
-    # MT5-аас уншсан бодит нээлттэй позиц/захиалгын SL хүртэлх эрсдэлийг хасна (шинэ санаанд үлдэх төсөв)
-    existing = max(0.0, float(acc.get("existing_open_risk_usd") or 0.0))
-    fdd = dd_factor(acc, rk)
-    cap_usd = max(0.0, (min(bal * rk["max_total_open_risk_pct"] / 100, budget["remaining_usd"] * rk["max_share_of_daily_limit"])
-                        - existing) * fdd)
+    cap_usd, block = risk_cap(acc, rk)
     cap_pct = round(100 * cap_usd / bal, 4) if bal else 0.0
     max_lots = {**DEFAULT_MAX_LOT, **rk.get("max_lot_by_kind", {})}
     unv_factor = float(rk.get("unverified_contract_risk_factor", 0.5))
@@ -180,10 +210,7 @@ def allocate(ideas: List[Idea], cfg: dict, inst_by_symbol: dict, rates: Dict[str
                 if blocked[id(i)] and blocked[id(i)] not in i.warnings:
                     i.warnings.append(blocked[id(i)])
                 continue
-            i.warnings.append((f"Нээлттэй позицуудын SL хүртэлх эрсдэл (${existing:,.0f}) шинэ арилжааны төсвийг бүрэн "
-                               "ашигласан — эхлээд одоогийн позицуудаа хаах/SL-ээ ойртуулах хүртэл шинэ арилжаа хийхгүй")
-                              if cap_pct <= 0 and existing > 0
-                              else "Өдрийн алдагдлын төсөв дууссан — өнөөдөр шинэ арилжаа хийхгүй" if cap_pct <= 0
+            i.warnings.append(block if block
                               else "Мэдээний түгжээтэй — захиалга хийхгүй" if i.news_lock
                               else "Оноо бага (D) — арилжаа хийхгүй, зөвхөн ажиглах")
             continue
@@ -225,7 +252,9 @@ def allocate(ideas: List[Idea], cfg: dict, inst_by_symbol: dict, rates: Dict[str
         "daily_loss_limit_usd": round(daily_limit, 2),
         "max_loss_usd": round(float(acc.get("initial_balance") or bal) * acc["max_loss_pct"] / 100, 2),
         "profit_target_usd": round(float(acc.get("initial_balance") or bal) * acc["profit_target_pct"] / 100, 2),
-        "existing_open_risk_usd": round(existing, 2), "account_source": acc.get("source", "config"),
+        "total_room_usd": round(total_room(acc), 2), "risk_block": block,
+        "existing_open_risk_usd": round(max(0.0, float(acc.get("existing_open_risk_usd") or 0.0)), 2),
+        "account_source": acc.get("source", "config"),
         "open_risk_cap_pct": cap_pct,
         "daily_limit_pct_used": budget["limit_pct"], "rules_verified": budget["rules_verified"],
         "day_base_usd": budget["base_usd"], "day_pnl_usd": budget["day_pnl_usd"],
@@ -238,6 +267,6 @@ def allocate(ideas: List[Idea], cfg: dict, inst_by_symbol: dict, rates: Dict[str
                     "allow_low_evidence": bool(rk.get("allow_low_evidence", False)),
                     "observe_only": sum(1 for i in ideas if i.observe_only and blocked.get(id(i)) == EV_GATE_MSG)},
         "drawdown_warning": drawdown_warning(acc),
-        "dd_factor": round(fdd, 3), "grade_source": rk.get("grade_source", "ev"),
+        "dd_factor": round(dd_factor(acc, rk), 3), "grade_source": rk.get("grade_source", "ev"),
         "day_loss_used_usd": budget["used_usd"],
     }

@@ -20,12 +20,13 @@ from . import data as dm
 from . import news as newsm
 from . import sentiment as sentm
 from .backtest import load_calibration
-from .research import load_target_curve
-from .scenario import base_2r, prob as scenario_prob
+from .research import MIN_CELL, load_target_curve
+from .scenario import base_2r, hit_prob, prob as scenario_prob
 from .errtext import safe
-from .consensus import consensus, key, load_views, prune, save_view, validate
+from .consensus import consensus, key, known_symbols, load_views, prune, save_view, validate
 from .risk import allocate
-from .strategy import analyze_all, apply_extra, apply_institutional, apply_profiles, grade_from_ev, select
+from .strategy import (analyze_all, apply_extra, apply_institutional, apply_profiles, grade_from_ev, held_positions,
+                       select)
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETUP_MN = {"PULLBACK": "Трендийн буцалт (pullback)", "BREAKOUT": "Бүтцийн сэтлэлт (breakout)",
@@ -47,8 +48,10 @@ def bar(v, mx, w=10):
 
 def load_institutional(args, cfg):
     icfg = cfg.get("institutional", {})
-    views = load_views(os.path.join(HERE, icfg.get("views_file", "views/bank_views.json")))
+    views, bad = load_views(os.path.join(HERE, icfg.get("views_file", "views/bank_views.json")), known_symbols(cfg))
     cot_data, notes = None, []
+    if bad:
+        notes.append(f"Банкны дүгнэлт: шалгалтад тэнцээгүй {len(bad)} мөрийг хассан ({'; '.join(bad[:3])})")
     if icfg.get("cot_enabled", True) and not args.synthetic and not getattr(args, "no_cot", False):
         print("CFTC COT тайлан татаж байна...", file=sys.stderr)
         try:
@@ -237,7 +240,8 @@ def run_ideas(args, cfg):
 
     # Сонголт → лот тооцоо. Хамгийн бага лот ч эрсдэлээс давсан (арилжаалах боломжгүй) санааг сольж дахин сонгоно.
     # Корреляцийн хөдөлгүүр: санаатай хэрэгслүүдийн өдрийн өгөөжийн хамаарал
-    have = {i.symbol for i in ideas}
+    held = held_positions(cfg)                       # MT5-ийн нээлттэй позиц, захиалга (нийтийн горимд хоосон)
+    have = {i.symbol for i in ideas} | {h.symbol for h in held}
     corr = chartm.stress_correlation({s: d[0] for s, d in data.items() if s in have})
     now = datetime.now(timezone.utc)
     # Түүхэн тестийн бодит үр дүн (python -m fivers_bot backtest) — оноо биш, хэмжсэн хувь.
@@ -256,7 +260,8 @@ def run_ideas(args, cfg):
     if len(pool) < len(ideas):
         inst_notes.append(f"Стратегийн профайл: {len(ideas) - len(pool)} нэр дэвшигчийг хассан (config.json → strategy_profiles)")
     for _ in range(8):
-        chosen = select(pool, cfg, inst_by_symbol, corr)
+        skipped = {}
+        chosen = select(pool, cfg, inst_by_symbol, corr, held=held, skipped=skipped)
         marks = {id(i): len(i.warnings) for i in chosen}
         summary = allocate(chosen, cfg, inst_by_symbol, rates)
         dead = [i for i in chosen if not i.lots and not i.observe_only]     # зөвхөн ажиглах санааг солихгүй
@@ -268,6 +273,8 @@ def run_ideas(args, cfg):
         for i in chosen:
             del i.warnings[marks[id(i)]:]
     summary["analyzed"] = len(ideas)
+    if skipped:
+        inst_notes.append("Нээлттэй позицтой давхцах тул сонгоогүй: " + "; ".join(f"{k} ({v})" for k, v in skipped.items()))
     # Алт — санаа гаргах бүрт харуулна (config: technical.gold_focus). Сонголтод ороогүй бол лот 0, ажиглах.
     gold_on = tcfg.get("gold_focus", True)
     gold_idea = next((i for i in ideas if i.symbol == "XAUUSD"), None)
@@ -288,9 +295,9 @@ def run_ideas(args, cfg):
         w = apply_margin_cap(chosen, summary, mpl, acc_c["free_margin"], float(cfg["risk"].get("margin_share", 0.5)))
         if w:
             inst_notes.append(w)
-    held = set(cfg["account"].get("open_symbols") or [])
+    on_book = set(cfg["account"].get("open_symbols") or [])
     for i in chosen:
-        if i.symbol in held:
+        if i.symbol in on_book:
             i.warnings.append("Энэ символд MT5 дээр нээлттэй позиц/захиалга аль хэдийн байна — давхар эрсдэл")
     # Үнийн эх сурвалж ба брокерын бодит спред (MT5 холбогдсон үед). Спред нь тухайн агшных.
     from . import macro as macrom
@@ -396,8 +403,7 @@ def run_ideas(args, cfg):
         summary["backtest"] = {k: cal[k] for k in ("base_win_rate", "avg_r", "breakeven_win_rate", "resolved", "period", "created")}
     else:
         inst_notes.append("Түүхэн тестийн үр дүн алга — `python -m fivers_bot backtest` ажиллуулна уу")
-    if summary.get("drawdown_warning"):
-        inst_notes.append(summary["drawdown_warning"])
+    inst_notes.extend(x for x in (summary.get("drawdown_warning"), cfg["account"].get("read_note")) if x)
     if summary["ev_gate"]["enabled"] and summary["ev_gate"]["observe_only"]:
         inst_notes.append(f"EV шүүлтүүр: {summary['ev_gate']['observe_only']}/{len(chosen)} санааны хүлээгдэх утга ≤ "
                           f"{summary['ev_gate']['min_expected_r']:+.2f}R эсвэл нотолгоо сул — лот 0, зөвхөн ажиглах "
@@ -483,13 +489,14 @@ def print_report(ideas, s, cfg, now, failed, synthetic):
     if acc.get("source") == "mt5":
         print(f" Одоогийн позиц/захиалгын SL хүртэлх эрсдэл: ${s.get('existing_open_risk_usd', 0):,.0f}"
               f"   Нээлттэй символ: {', '.join(acc.get('open_symbols') or []) or '—'}"
-              + (f"   ⚠ SL-гүй: {', '.join(acc['positions_without_sl'])}" if acc.get("positions_without_sl") else ""))
+              + (f"   ⚠ SL-гүй: {', '.join(acc['positions_without_sl'])}" if acc.get("positions_without_sl") else "")
+              + (f"   ⚠ эрсдэл нь тооцогдоогүй: {', '.join(acc['positions_unmeasured'])}" if acc.get("positions_unmeasured") else ""))
     if s.get("remaining_daily_usd") is not None:
         print(f" Өдрийн төсөв: суурь ${s['day_base_usd']:,.0f} × {s['daily_limit_pct_used']}%"
               f"{'' if s.get('rules_verified') else ' (дүрэм баталгаажаагүй — хатуу тал)'}   Өнөөдрийн P/L: ${s['day_pnl_usd']:+,.0f}"
               f"   Үлдсэн: ${s['remaining_daily_usd']:,.0f}")
     print(f" Өдрийн алдагдлын хязгаар: ${s['daily_loss_limit_usd']:,.0f} ({acc['daily_loss_limit_pct']}%)"
-          f"   Нийт: ${s['max_loss_usd']:,.0f} ({acc['max_loss_pct']}%)"
+          f"   Нийт: ${s['max_loss_usd']:,.0f} ({acc['max_loss_pct']}%), шал хүртэл ${s['total_room_usd']:,.0f}"
           f"   Зорилт: ${s['profit_target_usd']:,.0f}")
     print(line)
     for n, i in enumerate(ideas, 1):
@@ -516,9 +523,15 @@ def print_report(ideas, s, cfg, now, failed, synthetic):
             print(f"    Барих хугацаа: {i.hold_plan}")
         if i.action_hint:
             print(f"    Зөвлөмж: {i.action_hint}")
-        if i.prob_tp1 is not None:
+        if i.prob_sl is not None:
+            pct = lambda v: "—" if v is None else f"{100 * v:.1f}%" if v < 0.1 else f"{100 * v:.0f}%"  # noqa: E731
+            print(f"    Биелсэн өдөртөө (түүхэн тест, {i.prob_n:,} санаа): TP1 {pct(i.prob_tp1)} · TP2 {pct(i.prob_tp2)} · "
+                  f"SL {pct(i.prob_sl)} · цагаар хаах {pct(1 - i.prob_tp1 - i.prob_sl)}"
+                  f"   Нотолгоо: {'СУЛ (LOW EVIDENCE)' if i.evidence == 'LOW' else 'хангалттай'}")
+        elif i.prob_tp1 is not None:
             p2 = f" · TP2 {100 * i.prob_tp2:.0f}%" if i.prob_tp2 is not None else ""
-            print(f"    Түүхэн магадлал: TP1 {100 * i.prob_tp1:.0f}%{p2} · SL/хугацаа дуусах {100 * (1 - i.prob_tp1):.0f}%"
+            of = f" ({i.prob_of}, {i.prob_n:,} санаа)" if i.prob_of else ""
+            print(f"    Түүхэн магадлал{of}: TP1 {100 * i.prob_tp1:.0f}%{p2} · SL/хугацаа дуусах {100 * (1 - i.prob_tp1):.0f}%"
                   f"   Нотолгоо: {'СУЛ (LOW EVIDENCE)' if i.evidence == 'LOW' else 'хангалттай'}")
         if i.regime:
             print(f"    Зах зээлийн төлөв: {i.regime}   Хүчинтэй: {i.valid_until}"
@@ -549,7 +562,7 @@ def print_report(ideas, s, cfg, now, failed, synthetic):
         print(" Валютын хүч: " + "  ".join(f"{k} {v:+.2f}" for k, v in cs))
     bt = s.get("backtest")
     if bt:
-        print(f" Түүхэн тест ({bt['period'][0]} … {bt['period'][1]}, {bt['resolved']:,} санаа): TP1-д хүрсэн "
+        print(f" Түүхэн тест ({bt['period'][0]} … {bt['period'][1]}, {bt['resolved']:,} санаа, олон хоног барих дүрмээр): TP1-д хүрсэн "
               f"{100 * bt['base_win_rate']:.0f}%, дундаж {bt['avg_r']:+.2f}R, алдагдалгүй босго {100 * bt['breakeven_win_rate']:.0f}%.")
         print(" Оноо нь амжилтын магадлал БИШ — түүхэнд өндөр оноотой санаа илүү хожоогүй. Зөвхөн эрэмбэлэхэд ашиглана.")
     print(f" Нийт нээлттэй эрсдэл: {s['total_risk_pct']:.2f}% (${s['total_risk_usd']:,.0f})"
@@ -571,12 +584,31 @@ def print_report(ideas, s, cfg, now, failed, synthetic):
 def run_review(args, cfg):
     from .review import refresh
     res = refresh(HERE)
-    rows, s = res["rows"], res["summary"]
-    if not rows:
+    if not res["rows"]:
         print("Үнэлэх бодит санаа алга (reports/ideas_*.json). Эхлээд ботыг ажиллуулна уу.")
         return 0
     print("Forward test: тайланд гарсан бүх санаа (лоттой + зөвхөн ажиглах), зардлын дараах R. "
           "Нэг символ+чиглэлийн давхардсан дохиог нэг л удаа тоолов.\n")
+    return _print_results(res["rows"], res["summary"])
+
+
+def run_published(args, cfg):
+    """Нийтийн самбарт гарсан санаануудын (байнгын бүртгэл) бодит дүн. Сүүлийн мөрийг нийтлэгч логтоо бичнэ."""
+    from .review import LEDGER, review_published, summary_line
+    d = review_published(HERE)
+    if not d["rows"]:
+        print(f"Нийтэлсэн санааны бүртгэл алга ({LEDGER}) — tools/publish_local.py нийтлэх бүрт нэмнэ.")
+        return 0
+    s = d["summary"]
+    print(f"{d['since']}-аас хойш компьютерээс нийтэлсэн {d['reports']} тайлангийн санаанууд, зардлын дараах R.\n")
+    _print_results([r for r in d["rows"] if r["status"] != "NO_DATA"], s)
+    wait = f" · үнэ хүлээж буй {s['no_price']} (MT5-ийн үнээр гарсныг MT5 нээлттэй үед шалгана)" if s["no_price"] else ""
+    print(f"Хэрхэн дууссан: TP1-д хүрсэн {s['exits']['WIN']} · SL {s['exits']['LOSS']} · цагаар хаагдсан {s['exits']['TIME']}{wait}")
+    print(summary_line(s, "Нийтэлсэн санаа"))
+    return 0
+
+
+def _print_results(rows, s) -> int:
     print(f"{'Файл':<26}{'Символ':<10}{'Тал':<6}{'Захиалга':<9}{'EV':<4}{'Горим':<9}{'Төлөв':<10}{'R':>7}")
     for r in rows:
         print(f"{r['file']:<26}{r['symbol']:<10}{r.get('side', ''):<6}{(r.get('order_type') or ''):<9}"
@@ -744,6 +776,34 @@ def _apply_cost_split(i, segs, prof) -> None:
                           f"тогтвортой алдагдалтай ({avg or 0.0:+.3f}R) — зөвхөн ажиглах; спред хэвийн болтол хүлээ")
 
 
+def _measured_odds(i, tp: dict, n: int, dist: float) -> None:
+    i.tp_hit, i.prob_n = tp, n
+    i.prob_tp1 = hit_prob(tp, i.rr)
+    i.prob_tp2 = hit_prob(tp, abs(i.tp2 - i.entry) / dist if dist else 0.0)
+
+
+def _held_ev(i, segs, dist: float) -> None:
+    """Барих хугацааны хязгааргүй төрөл (металл): EV ба магадлалыг research-ийн хэмжсэн дүнгээс (held_cells). Лот авахад ХОЁУЛАА
+    хэрэгтэй: төрлийн нийт дүн ба энэ хэрэгсэл+чиглэлийн дүнгийн 95%-ийн доод хязгаар > 0 (хоёрын муугаар). Хэмжсэн дүнгүй эсвэл
+    MIN_CELL-ээс цөөн арилжаатай бол доод хязгааргүй = нотолгоо сул; түүхэн муруйн хувь зөвхөн мэдээлэл."""
+    i.ev_low = None
+    seg = (segs or {}).get(f"{i.kind}|*|t2") or {}
+    pool, cell = seg.get("all") or {}, (seg.get("cells") or {}).get(f"{i.symbol}|{i.side}") or {}
+    if pool.get("avg") is None:
+        return
+    known = cell.get("n", 0) >= MIN_CELL
+    src = cell if known else pool
+    worst = min(pool, src, key=lambda x: x["avg"])
+    i.prob_of = f"{i.symbol} {i.side}" if known else ""
+    i.hist_win_rate, i.hist_avg_r, i.hist_n = src["tp"]["2"], src["avg"], src["n"]
+    _measured_odds(i, src["tp"], src["n"], dist)
+    i.expected_r, i.ev_method = round(float(worst["avg"]), 4), "segment"
+    if known:
+        i.ev_low = round(min(float(x["avg"]) - 1.96 * float(x["se"]) for x in (pool, cell)), 4)
+    i.ev_waterfall = {"net_r": i.expected_r, "segment": f"{i.kind} (бүгд)" if worst is pool else i.prob_of, "n": worst["n"],
+                      "test_r": (seg.get("test") or {}).get("avg") if worst is pool else None}
+
+
 def _attach_costs_ev(i, ins: dict, cfg: dict, cal, curve, cost_r: float, q, segs=None, prof=None) -> None:
     """Санааны зардал (спред, шимтгэл, своп) ба түүхэн хувиар хүлээгдэх утга (R), нотолгоог тооцно.
     Лот хуваарилахаас өмнө дуудна (EV шүүлтүүр). q = MT5-ийн одоогийн үнэ (байхгүй бол None)."""
@@ -799,15 +859,23 @@ def _attach_costs_ev(i, ins: dict, cfg: dict, cal, curve, cost_r: float, q, segs
         i.hold_plan = "Шөнө барихгүй: Нью-Йоркийн 16:45-аас (своп бодогдохоос) өмнө хаана"
         i.hold_nights, i.swap_r = 0.0, 0.0
         i.warnings = [w for w in i.warnings if not w.startswith("Своп өндөр")]   # шөнө барихгүй тул своп төлөхгүй
+        # Олон хоног барих тестийн хувь, EV энд хамаагүй: өдөртөө 2R-д 27% биш 1–2% л хүрдэг. Өдрийн дүн байхгүй бол хоосон
+        i.hist_win_rate, i.hist_avg_r, i.hist_n, i.prob_tp1, i.prob_tp2 = None, None, 0, None, None
+        i.expected_r, i.ev_low, i.ev_method, i.ev_waterfall = None, None, "", None
         seg = (segs or {}).get(f"{i.kind}|{i.order_type}|t2_n0")
+        ex = (seg or {}).get("exit")
+        if ex:
+            i.prob_sl = ex["sl"]
+            _measured_odds(i, ex["tp"], ex["n"], dist)
         if seg and seg.get("all", {}).get("avg") is not None:
             a = seg["all"]
             i.expected_r, i.ev_method = round(float(a["avg"]), 4), "segment"
             i.ev_low = round(float(a["avg"]) - 1.96 * float(a.get("se") or 0.0), 4)
             i.ev_waterfall = {"net_r": i.expected_r, "segment": f"{i.kind} {i.order_type} 0 шөнө", "n": a.get("n"),
                               "test_r": (seg.get("test") or {}).get("avg")}
-    elif i.ev_waterfall and i.expected_r is not None and i.expected_r <= 0 and (i.swap_r or 0) > 0 \
-            and i.ev_waterfall["gross_r"] - spread_cost - (i.comm_r or 0.0) > 0:
+    else:
+        _held_ev(i, segs, dist)
+    if i.expected_r is not None and i.expected_r <= 0 < i.expected_r + (i.swap_r or 0.0):
         seg = (segs or {}).get(f"{i.kind}|{i.order_type}|t2_n0")
         tail = f" — research: энэ төрөл/захиалга 0 шөнө барихад дунджаар {seg['all']['avg']:+.3f}R (n={seg['all']['n']})" \
             if seg and seg.get("all", {}).get("avg") is not None else ""
@@ -834,7 +902,7 @@ def _utf8_console() -> None:
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="fivers_bot", description="5ers demo-д зориулсан арилжааны санаа")
-    p.add_argument("command", nargs="?", default="ideas", choices=["ideas", "review", "views", "add-view", "prune", "web", "backtest", "research", "mt5-specs", "costs", "styles", "cbank", "account", "portfolio"])
+    p.add_argument("command", nargs="?", default="ideas", choices=["ideas", "review", "published", "views", "add-view", "prune", "web", "backtest", "research", "mt5-specs", "costs", "styles", "cbank", "account", "portfolio"])
     p.add_argument("--port", type=int, default=8050, help="web: серверийн порт")
     p.add_argument("--no-browser", action="store_true", help="web: браузерыг автоматаар нээхгүй")
     p.add_argument("--engine", choices=["auto", "asgi", "stdlib"], default="auto",
@@ -876,6 +944,8 @@ def main(argv=None):
         else:
             from .journal import load as journal_load, stats as journal_stats
             cfg["account"]["day_pnl_usd"] = journal_stats(journal_load(HERE))["day_pnl_usd"]
+            if snap and "account" in snap:
+                accm.apply_last_known(cfg, snap)
             if snap and snap.get("error"):
                 print(f"MT5 данс уншиж чадсангүй ({snap['error']}) — config/журналын утгыг ашиглав.")
     if args.command == "mt5-specs":
@@ -913,7 +983,7 @@ def main(argv=None):
             port = int(os.environ.get("PORT", args.port if args.port != 8050 else 7860))
             return asgi.serve_public(port) if use_asgi else serve_public(port)
         return (asgi.serve if use_asgi else serve)(args.port, not args.no_browser, args.host)
-    return {"review": run_review, "views": run_views, "add-view": run_add_view, "prune": run_prune}.get(args.command, run_ideas)(args, cfg)
+    return {"review": run_review, "published": run_published, "views": run_views, "add-view": run_add_view, "prune": run_prune}.get(args.command, run_ideas)(args, cfg)
 
 
 if __name__ == "__main__":
