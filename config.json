@@ -290,6 +290,22 @@
       "cost_measured": "2026-11-17 07:48 UTC"
     },
     {
+      "symbol": "GBPJPY",
+      "ticker": "GBPJPY=X",
+      "type": "forex",
+      "min_lot": 0.01,
+      "lot_step": 0.01,
+      "mt5_spread": 0.208,
+      "max_lot": 100.0,
+      "swap_long": -0.0317,
+      "swap_short": -0.0348,
+      "swap_triple_day": 5,
+      "commission_rel": 3.03308e-05,
+      "spread_typ": 0.026,
+      "cost_ref_price": 210.056,
+      "cost_measured": "2026-11-17 07:48 UTC"
+    },
+    {
       "symbol": "GBPAUD",
       "ticker": "GBPAUD=X",
       "type": "forex",
@@ -335,22 +351,6 @@
       "commission_rel": 3.03319e-05,
       "spread_typ": 0.00027,
       "cost_ref_price": 2.40055,
-      "cost_measured": "2026-11-17 07:48 UTC"
-    },
-    {
-      "symbol": "NZDCAD",
-      "ticker": "NZDCAD=X",
-      "type": "forex",
-      "min_lot": 0.01,
-      "lot_step": 0.01,
-      "mt5_spread": 0.00184,
-      "max_lot": 100.0,
-      "swap_long": -8.4e-05,
-      "swap_short": -9.3e-05,
-      "swap_triple_day": 5,
-      "commission_rel": 7.28169e-05,
-      "spread_typ": 0.00012,
-      "cost_ref_price": 0.78585,
       "cost_measured": "2026-11-17 07:48 UTC"
     },
     {
@@ -1239,25 +1239,6 @@
       "excluded_reason": "хэрэглэгчийн хүсэлт, зардлаар эхний 18: түүхэн дундаж спред 0.055R + своп 0.117R"
     },
     {
-      "symbol": "GBPJPY",
-      "ticker": "GBPJPY=X",
-      "type": "forex",
-      "min_lot": 0.01,
-      "lot_step": 0.01,
-      "mt5_spread": 0.208,
-      "max_lot": 100.0,
-      "swap_long": -0.0317,
-      "swap_short": -0.0348,
-      "swap_triple_day": 5,
-      "commission_rel": 3.03308e-05,
-      "spread_typ": 0.026,
-      "cost_ref_price": 210.056,
-      "cost_measured": "2026-11-17 07:48 UTC",
-      "excluded_on": "2027-01-01",
-      "excluded_cost_r": 0.174,
-      "excluded_reason": "хэрэглэгчийн хүсэлт, зардлаар эхний 18: түүхэн дундаж спред 0.039R + своп 0.130R"
-    },
-    {
       "symbol": "NZDJPY",
       "ticker": "NZDJPY=X",
       "type": "forex",
@@ -1514,6 +1495,25 @@
       "excluded_on": "2027-01-01",
       "excluded_cost_r": 0.128,
       "excluded_reason": "хэрэглэгчийн хүсэлт, үлдсэн индексээс зардал өндөр: түүхэн дундаж спред 0.042R + своп 0.086R"
+    },
+    {
+      "symbol": "NZDCAD",
+      "ticker": "NZDCAD=X",
+      "type": "forex",
+      "min_lot": 0.01,
+      "lot_step": 0.01,
+      "mt5_spread": 0.00184,
+      "max_lot": 100.0,
+      "swap_long": -8.4e-05,
+      "swap_short": -9.3e-05,
+      "swap_triple_day": 5,
+      "commission_rel": 7.28169e-05,
+      "spread_typ": 0.00012,
+      "cost_ref_price": 0.78585,
+      "cost_measured": "2026-11-17 07:48 UTC",
+      "excluded_on": "2027-01-01",
+      "excluded_cost_r": 0.154,
+      "excluded_reason": "хэрэглэгчийн хүсэлт: түүхэн дундаж спред 0.049R + своп 0.090R"
     }
   ],
   "strategy_profiles": {
