@@ -1,0 +1,54 @@
+name: Deploy PC site (gh-pages)
+
+# Компьютерийн нийтлэгч (tools/publish_local.py) gh-pages руу push хийх бүрт сайтыг GitHub Pages-д байршуулна.
+# Pages-ийн эх сурвалж «Deploy from a branch» (legacy) бол GitHub өөрөө үйлчлэх тул алгасна.
+on:
+  push:
+    branches: [gh-pages]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      build_type: ${{ steps.bt.outputs.build_type }}
+    steps:
+      - id: bt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bt=$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq .build_type 2>/dev/null) || bt=unknown
+          echo "Pages source: $bt"
+          echo "build_type=$bt" >> "$GITHUB_OUTPUT"
+  deploy:
+    needs: check
+    if: needs.check.outputs.build_type != 'legacy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      # Дөнгөж оруулсан artifact-ийг deploy-pages заримдаа олдоггүй («No artifacts named github-pages», 24-өөс 4 удаа):
+      # хүлээгээд байршуулна, унавал нэг удаа дахин оролдоно.
+      - run: sleep 15
+      - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
